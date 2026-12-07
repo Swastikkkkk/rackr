@@ -1,0 +1,418 @@
+// Rackr agent: reads the page, asks the model for the next step, acts, repeats.
+try { importScripts("config.local.js"); } catch { self.RACKR_DEFAULTS = {}; }
+
+const FILES = ["lib/gsap.min.js", "src/engine.js", "src/ask.js", "src/scan.js"];
+const MAX_STEPS = 30;
+const runs = new Map(); // tabId -> run state
+
+// free hosted AI (Supabase proxy with per-install daily limits) unless the user adds their own key
+const PROXY = "https://oceaylrebzflgyxfjqfb.supabase.co/functions/v1/rackr-ai";
+const PROXY_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b";
+async function installId() {
+  let { install } = await chrome.storage.local.get("install");
+  if (!install) { install = crypto.randomUUID(); await chrome.storage.local.set({ install }); }
+  return install;
+}
+async function settings() {
+  const s = (await chrome.storage.local.get("ai")).ai || {};
+  const d = self.RACKR_DEFAULTS || {};
+  const own = s.apiKey || d.apiKey;
+  if (own) return { baseUrl: (s.baseUrl || d.baseUrl || "").replace(/\/+$/, ""), apiKey: own, model: s.model || d.model || "", proxy: false };
+  return { baseUrl: PROXY, apiKey: "", model: s.model || PROXY_MODEL, proxy: true, install: await installId() };
+}
+
+const SYSTEM = `You are Rackr, an agent that operates the user's current website for them.
+Each turn you get the user's goal, your previous steps, and a snapshot of the page: numbered interactive elements like [12] button "Search", a text excerpt, and products Rackr detected (price, original price, discount).
+Reply with ONE JSON object only, no prose, no code fences:
+{"thought":"<short plan, max 20 words>","action":"<name>", ...params}
+
+Actions:
+- click {"id":N}
+- type {"id":N,"text":"...","enter":true|false}   (enter submits the search/form)
+- select {"id":N,"value":"option text"}
+- scroll {"direction":"down"|"up"}
+- navigate {"url":"https://..."}   (only same site or a site the user named)
+- back {}
+- wait {"ms":1500}
+- read_more {}   (next chunk of page text)
+- filter_products {"minDisc":0,"maxDisc":100,"minPrice":"","maxPrice":"","sort":"disc|savings|low|high|","include":"","exclude":"","onlyDiscounted":true}   (filters and ranks the products on this page and shows them to the user)
+- scan_all_products {}   (loads every product: all pages on H&M, auto-scroll elsewhere; then use filter_products)
+- flight_cheapest {"from":"Delhi","to":"Dubai","roundTrip":false,"stay":7,"months":[],"directOnly":false,"weekends":false,"maxPrice":null}   (Skyscanner only: cheapest dates across months, leave months empty for the next 12; roundTrip true for return/to-and-fro trips with stay = nights away. Call it ONCE, then finish with done. Never fill the site's search form for this.)
+- ask_user {"question":"..."}   (only when you truly cannot continue without the user)
+- done {"summary":"what you did / the answer","items":[{"title":"","price":"","url":"","note":""}]}
+
+Rules:
+- Prefer the built-in skills (filter_products, scan_all_products, flight_cheapest) when they fit: they are fast and exact.
+- Use element ids exactly as given in the latest snapshot; ids change after every step.
+- Never type passwords, OTPs, card or bank details. Never complete a purchase, payment or booking yourself: stop and use done to tell the user what is ready.
+- If something fails twice, try another way or finish with done and explain.
+- When the user wants a list (cheapest, best deals, options), finish with done and fill items (max 15) with real titles, prices and urls from the page.
+- If the site has a search box and the goal names something to find, type it into the search box with enter:true first.
+- done.summary must contain the actual answer in one or two sentences (names, prices, dates), never just "Done".
+- For buy, book, order or pay goals: find the right item, open its page, then finish with done saying it's ready for the user to buy. Never click the final buy/pay button yourself.
+- Don't repeat an action that already worked; read its result and move on.
+- If the page already shows what the goal asks (a fare date strip, flight results, products), stop and use done right away with the real numbers: compare the dates the user named and say which is cheapest.
+- Quote every flight or product with its OWN price exactly as shown, and for flights include the airline, times and departure airport code (e.g. DXN is Noida, not Delhi). Never give two items the same price unless the page does.
+- Be efficient: finish in as few steps as possible.
+
+Example of a good final step (different site, shows the format only):
+{"thought":"Have the answer","action":"done","summary":"The cheapest noise-cancelling headphones are the Sony WH-CH720N at $89, then the JBL Tune 770NC at $99.","items":[{"title":"Sony WH-CH720N","price":"$89","url":"https://example.com/p/1","note":"was $149"}]}`;
+
+function compactHistory(h) {
+  return h.slice(-10).map((s, i) => `${h.length - Math.min(10, h.length) + i + 1}. ${s.act.action} ${JSON.stringify(Object.fromEntries(Object.entries(s.act).filter(([k]) => !["thought", "action"].includes(k))))} -> ${String(s.result).slice(0, 220)}`).join("\n");
+}
+
+function parseJSON(text) {
+  let t = String(text || "").replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/```(?:json)?/gi, "").trim();
+  // take the first balanced {...} object
+  const a = t.indexOf("{");
+  if (a < 0) throw new Error("no JSON");
+  let depth = 0, inStr = false, esc = false;
+  for (let i = a; i < t.length; i++) {
+    const ch = t[i];
+    if (inStr) { if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') inStr = false; continue; }
+    if (ch === '"') inStr = true;
+    else if (ch === "{") depth++;
+    else if (ch === "}" && --depth === 0) {
+      const o = JSON.parse(t.slice(a, i + 1).replace(/,\s*([}\]])/g, "$1"));
+      // tolerate other key names for the action
+      if (!o.action) o.action = o.tool || o.name || o.type || o.command || (o.function && o.function.name);
+      return o;
+    }
+  }
+  throw new Error("no JSON");
+}
+
+// thinking models burn their whole budget "reasoning" on big page snapshots: switch it off where supported
+const NO_THINK = { chat_template_kwargs: { enable_thinking: false, thinking: false } };
+async function llm(messages, cfg, signal) {
+  const call = async (extra, maxTokens) => {
+    const r = await fetch(cfg.proxy ? cfg.baseUrl : `${cfg.baseUrl}/chat/completions`, {
+      method: "POST",
+      signal,
+      headers: cfg.proxy ? { "content-type": "application/json", "x-rackr-install": cfg.install } : { "content-type": "application/json", authorization: `Bearer ${cfg.apiKey}` },
+      body: JSON.stringify({ model: cfg.model, messages, temperature: 0, max_tokens: maxTokens, ...extra }),
+    });
+    if (!r.ok) {
+      const t = await r.text();
+      let msg = t.slice(0, 160);
+      try { msg = JSON.parse(t).error || msg; } catch {}
+      const e = new Error(r.status === 429 ? msg : `AI error ${r.status}: ${msg}`); e.status = r.status; throw e;
+    }
+    const j = await r.json();
+    return j.choices?.[0]?.message?.content || "";
+  };
+  let out = "";
+  try { out = await call(NO_THINK, 700); }
+  catch (e) { if (e.status !== 400 && e.status !== 422) throw e; }
+  if (!out) out = await call({}, 2500); // model ignores the switch: give its thinking room
+  return out;
+}
+
+// when step planning fails: answer the goal from what the page shows, and if the AI can't, compute it
+async function answerFromPage(goal, snap, cfg, signal) {
+  const fares = snap.fares || { cal: [], cards: [] };
+  try {
+    const out = await llm([
+      { role: "system", content: 'Answer the user\'s goal using ONLY the page data given. Reply with JSON only: {"summary":"one or two sentences with real dates, prices, names","items":[{"title":"","price":"","note":""}]}' },
+      { role: "user", content: `GOAL: ${goal}\nPAGE: ${snap.title}\nDATE STRIP: ${fares.cal.join("; ") || "none"}\nRESULTS:\n${fares.cards.join("\n") || "none"}\nPRODUCTS:\n${snap.products || "none"}\nTEXT:\n${String(snap.text).slice(0, 1500)}` },
+    ], cfg, signal);
+    const j = parseJSON(out);
+    if (j.summary) return { action: "done", thought: "Answered from the page", summary: j.summary, items: j.items || [] };
+  } catch {}
+  if (fares.cal.length) {
+    const num = (x) => +String(x.split(": ")[1]).replace(/[^\d]/g, "");
+    const sorted = fares.cal.slice().sort((a, b) => num(a) - num(b));
+    const low = num(sorted[0]);
+    const best = sorted.filter((x) => num(x) === low).map((x) => x.split(": ")[0]);
+    return { action: "done", thought: "Read the fare calendar", summary: `Cheapest on this page: ${best.join(" and ")} at ${sorted[0].split(": ")[1]}.`, items: sorted.slice(0, 7).map((x) => ({ title: x.split(": ")[0], price: x.split(": ")[1] })) };
+  }
+  return { action: "done", thought: "Stopped", summary: "I couldn't work out the next step on this page. Try rephrasing, or ask for one thing at a time.", items: [] };
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function ensure(tabId) {
+  await chrome.scripting.executeScript({ target: { tabId }, files: FILES });
+}
+
+async function toTab(tabId, msg) {
+  try { return await chrome.tabs.sendMessage(tabId, msg); } catch { return null; }
+}
+
+async function settle(tabId) {
+  await sleep(700);
+  for (let i = 0; i < 40; i++) {
+    const t = await chrome.tabs.get(tabId).catch(() => null);
+    if (!t || t.status === "complete") break;
+    await sleep(300);
+  }
+  await sleep(500);
+}
+
+async function snapshot(tabId) {
+  for (let i = 0; i < 3; i++) {
+    try { await ensure(tabId); } catch (e) { if (i === 2) throw new Error("Rackr can't access this page. Allow Rackr on all sites when asked, or reopen it here."); }
+    const s = await toTab(tabId, { type: "agent:snapshot" });
+    if (s) return s;
+    await sleep(600);
+  }
+  throw new Error("Lost the page.");
+}
+
+function ui(tabId, payload) { return toTab(tabId, { type: "agent:ui", ...payload }); }
+
+async function run(tabId, goal) {
+  const old = runs.get(tabId);
+  if (old) old.abort.abort();
+  const st = { goal, steps: [], abort: new AbortController(), waiting: null };
+  runs.set(tabId, st);
+  const cfg = await settings();
+  if (!cfg.baseUrl || (!cfg.proxy && !cfg.apiKey) || !cfg.model) {
+    await ensure(tabId).catch(() => {});
+    await ui(tabId, { kind: "error", text: "Add an AI key in Rackr's settings (popup → AI settings) to use free-form requests." });
+    return;
+  }
+  const log = (kind, text, extra) => { st.steps.push({ kind, text }); return ui(tabId, { kind, text, goal, steps: st.steps, ...extra }); };
+  await ensure(tabId).catch(() => {});
+  await log("start", goal);
+  const history = [];
+  try {
+    for (let step = 1; step <= MAX_STEPS; step++) {
+      if (st.abort.signal.aborted) return;
+      const snap = await snapshot(tabId);
+      await ui(tabId, { kind: "restore", goal, steps: st.steps });
+      const user = `GOAL: ${goal}
+
+PREVIOUS STEPS:
+${compactHistory(history) || "(none yet)"}
+
+PAGE: ${snap.title}
+URL: ${snap.url}
+SCROLL: ${snap.scroll}
+${snap.skills}
+
+ELEMENTS:
+${snap.elements || "(none visible)"}
+
+FARES ON THIS PAGE:
+${snap.fares && snap.fares.cal.length ? "Date strip: " + snap.fares.cal.join("; ") : "(no date strip)"}
+${snap.fares && snap.fares.cards.length ? "Result cards:\n- " + snap.fares.cards.join("\n- ") : ""}
+
+PRODUCTS DETECTED (${snap.productCount}):
+${snap.products || "(none)"}
+
+TEXT:
+${snap.text}
+
+Step ${step} of ${MAX_STEPS}. Next action JSON:`;
+      let act, bad = "";
+      for (let tries = 0; tries < 3 && !(act && act.action); tries++) {
+        const msgs = [{ role: "system", content: SYSTEM }, { role: "user", content: user }];
+        if (bad) msgs.push({ role: "assistant", content: bad.slice(0, 600) }, { role: "user", content: 'That was not a valid step. Reply with exactly one JSON object like {"thought":"...","action":"click","id":3}.' });
+        const out = await llm(msgs, cfg, st.abort.signal);
+        try { act = parseJSON(out); } catch { act = null; bad = out || "(empty)"; }
+        if (act && !act.action) { bad = out; act = null; }
+      }
+      if (!act) act = await answerFromPage(goal, snap, cfg, st.abort.signal);
+      await log("think", act.thought || act.action, { action: act });
+
+      if (act.action === "done" && (!act.summary || /^done\.?$/i.test(act.summary.trim())) && !st.nudged) {
+        st.nudged = true;
+        history.push({ act, result: "rejected: summary must state the actual answer with names/prices, and items must list what you found. Give done again properly." });
+        continue;
+      }
+      if (act.action === "done") {
+        await ui(tabId, { kind: "done", text: act.summary || "Done.", items: act.items || [], goal, steps: st.steps });
+        runs.delete(tabId);
+        return;
+      }
+      if (act.action === "ask_user") {
+        await ui(tabId, { kind: "ask", text: act.question, goal, steps: st.steps });
+        const answer = await new Promise((res) => (st.waiting = res));
+        st.waiting = null;
+        history.push({ act, result: `user said: ${answer}` });
+        continue;
+      }
+      // loop guard: same action with same params a third time changes nothing
+      const sig = JSON.stringify(Object.fromEntries(Object.entries(act).filter(([k]) => k !== "thought")));
+      st.seen = st.seen || {};
+      st.seen[sig] = (st.seen[sig] || 0) + 1;
+      if (st.seen[sig] > 2) {
+        history.push({ act, result: "skipped: you already did exactly this twice and it changed nothing. Pick a different action, or finish with done using what you know." });
+        continue;
+      }
+      let result;
+      if (act.action === "navigate") {
+        try {
+          const here = (await chrome.tabs.get(tabId)).url || snap.url;
+          const u = new URL(act.url, here);
+          if (!/^https?:$/.test(u.protocol)) throw 0;
+          await chrome.tabs.update(tabId, { url: u.href });
+          await settle(tabId);
+          result = `opened ${u.href}`;
+        } catch { result = "invalid url"; }
+      } else if (act.action === "back") {
+        await chrome.tabs.goBack(tabId).catch(() => {});
+        await settle(tabId);
+        result = "went back";
+      } else if (act.action === "wait") {
+        await sleep(Math.min(5000, +act.ms || 1500));
+        result = "waited";
+      } else {
+        const r = await toTab(tabId, { type: "agent:act", act });
+        result = r ? r.result : "page changed";
+        await settle(tabId);
+      }
+      history.push({ act, result });
+    }
+    await ui(tabId, { kind: "done", text: `Stopped after ${MAX_STEPS} steps. Ask again with more detail if it isn't finished.`, items: [], goal, steps: st.steps });
+  } catch (e) {
+    if (st.abort.signal.aborted) return;
+    await ui(tabId, { kind: "error", text: e.message || String(e), goal, steps: st.steps });
+  } finally {
+    if (runs.get(tabId) === st) runs.delete(tabId);
+  }
+}
+
+// background page reads run in ONE minimized helper window (never in the user's tab strip), up to 3 tabs in parallel
+let worker = null, workerIdle = null;
+const free = [], waiters = [];
+async function ensureWindow(url) {
+  if (worker) { const w = await chrome.windows.get(worker.windowId).catch(() => null); if (w) return; worker = null; free.length = 0; }
+  const w = await chrome.windows.create({ url: "about:blank", state: "minimized", focused: false, type: "normal" });
+  worker = { windowId: w.id, tabs: [w.tabs[0].id] };
+  free.push(w.tabs[0].id);
+}
+let lock = Promise.resolve();
+async function acquire(url) {
+  clearTimeout(workerIdle);
+  // one at a time: create the window / extra tabs without races
+  const grab = lock.then(async () => {
+    await ensureWindow();
+    if (!free.length && worker.tabs.length < 3) {
+      const t = await chrome.tabs.create({ windowId: worker.windowId, url: "about:blank", active: false });
+      worker.tabs.push(t.id); free.push(t.id);
+    }
+    return free.length ? free.shift() : null;
+  });
+  lock = grab.catch(() => {});
+  let id = await grab;
+  if (id == null) id = await new Promise((res) => waiters.push(res));
+  await chrome.tabs.update(id, { url });
+  return id;
+}
+function release(id) {
+  if (waiters.length) waiters.shift()(id); else free.push(id);
+  clearTimeout(workerIdle);
+  workerIdle = setTimeout(() => { if (worker && free.length === worker.tabs.length) { chrome.windows.remove(worker.windowId).catch(() => {}); worker = null; free.length = 0; } }, 20000);
+}
+const pooled = (fn) => async (url) => { const id = await acquire(url); try { return await fn(id); } finally { release(id); } };
+
+// read the cheapest live fare from a Skyscanner results page
+const livePrice = pooled(async function (tabId) {
+  const tab = { id: tabId };
+  {
+    const t0 = Date.now();
+    let last = -1, stable = 0;
+    while (Date.now() - t0 < 35000) {
+      await sleep(1200);
+      const [res] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: () => {
+          const text = document.body ? document.body.innerText : "";
+          if (/are you a person or a robot|captcha/i.test(text.slice(0, 3000)) || /captcha/.test(location.pathname)) return { blocked: true };
+          const prices = [];
+          document.querySelectorAll('[class*="FlightsTicket"],[class*="Ticket_"],[data-testid*="ticket" i]').forEach((t) => {
+            const ps = (t.innerText.match(/(?:₹|Rs\.?|INR|\$|£|€|AED)\s?[\d,.]+/g) || []).map((x) => parseFloat(x.replace(/[^\d.]/g, ""))).filter((n) => n > 0);
+            if (ps.length) prices.push(Math.min(...ps));
+          });
+          return { min: prices.length ? Math.min(...prices) : -1 };
+        },
+      }).catch(() => [null]);
+      const v = res && res.result;
+      if (!v) continue;
+      if (v.blocked) return { blocked: true };
+      if (v.min > 0 && v.min === last) stable++; else stable = 0;
+      last = v.min;
+      if (stable >= 2) return { price: v.min };
+    }
+    return { price: last > 0 ? last : null };
+  }
+});
+
+// read a page's text and links once its content stops changing
+const readPage = pooled(async function (tabId) {
+  const tab = { id: tabId };
+  {
+    const t0 = Date.now();
+    let last = -1, stable = 0, out = null;
+    while (Date.now() - t0 < 30000) {
+      await sleep(1200);
+      const [res] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: () => {
+          const text = document.body ? document.body.innerText : "";
+          if (/are you a person or a robot/i.test(text.slice(0, 3000)) || /captcha/.test(location.pathname)) return { blocked: true };
+          const links = [...document.querySelectorAll("a[href]")].slice(0, 600).map((a) => ({ href: a.href, text: (a.innerText || a.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 120) }));
+          return { text, links, url: location.href };
+        },
+      }).catch(() => [null]);
+      const v = res && res.result;
+      if (!v) continue;
+      if (v.blocked) return { blocked: true };
+      out = v;
+      if (v.text.length > 300 && v.text.length === last) stable++; else stable = 0;
+      last = v.text.length;
+      if (stable >= 2) break;
+    }
+    return out || { text: "", links: [] };
+  }
+});
+
+async function aiParse(prompt) {
+  const cfg = await settings();
+  if (!cfg.baseUrl || (!cfg.proxy && !cfg.apiKey)) return null;
+  const today = new Date().toDateString();
+  const sys = `Turn a flight request into JSON only: {"from":"city/airport/region or empty","to":"city/airport/region or empty","anywhere":bool,"scope":"both|domestic|intl","visaFree":bool,"dateFrom":"YYYY-MM-DD or empty","dateTo":"YYYY-MM-DD or empty","months":["YYYY-MM"],"roundTrip":bool,"nights":number,"directOnly":bool,"maxPrice":number|null}. Today is ${today}. Keep regions as words (e.g. "north india"). "outside india/international/abroad" => scope intl, anywhere true unless a destination is named. "to and fro/return/round trip" => roundTrip. A month like "in december" => months for the next such month. Specific days => dateFrom/dateTo. Never invent a city the user did not say.`;
+  try {
+    const out = await llm([{ role: "system", content: sys }, { role: "user", content: prompt }], cfg);
+    return parseJSON(out);
+  } catch { return null; }
+}
+
+const pending = new Map(); // tabId -> {filter, prompt, until}
+chrome.runtime.onMessage.addListener((m, sender, reply) => {
+  if (m.type === "pending:set" && sender.tab && !m.filter) { pending.delete(sender.tab.id); reply({ ok: true }); return false; }
+  if (m.type === "pending:set" && sender.tab) { pending.set(sender.tab.id, { filter: m.filter, prompt: m.prompt, until: Date.now() + 60000 }); reply({ ok: true }); return false; }
+  if (m.type === "ai:parse") { aiParse(m.prompt).then(reply, () => reply(null)); return true; }
+  if (m.type === "page:read") { readPage(m.url).then(reply, () => reply({ text: "", links: [] })); return true; }
+  if (m.type === "live:price") { livePrice(m.url).then(reply, () => reply({ price: null })); return true; }
+  const tabId = m.tabId || sender.tab?.id;
+  if (m.type === "agent:start" && tabId) { run(tabId, m.goal); reply({ ok: true }); }
+  else if (m.type === "agent:stop" && tabId) { runs.get(tabId)?.abort.abort(); runs.delete(tabId); reply({ ok: true }); }
+  else if (m.type === "agent:answer" && tabId) { runs.get(tabId)?.waiting?.(m.answer); reply({ ok: true }); }
+  else if (m.type === "agent:ready") { reply({ ready: true }); }
+  else if (m.type === "ai:status") { settings().then((c) => reply({ ok: !!(c.baseUrl && (c.proxy || c.apiKey) && c.model), model: c.model, proxy: c.proxy })); return true; }
+  return false;
+});
+
+// finish a search-then-filter request once the results page has loaded
+chrome.tabs.onUpdated.addListener(async (tabId, info) => {
+  const p = pending.get(tabId);
+  if (!p || info.status !== "complete") return;
+  pending.delete(tabId);
+  if (Date.now() > p.until) return;
+  try {
+    await sleep(1500);
+    await ensure(tabId);
+    await toTab(tabId, { type: "ask:apply", filter: p.filter, prompt: p.prompt });
+  } catch {}
+});
+
+// keep the panel in sync after the agent's own navigations
+chrome.tabs.onUpdated.addListener(async (tabId, info) => {
+  const st = runs.get(tabId);
+  if (!st || info.status !== "complete") return;
+  try { await ensure(tabId); await ui(tabId, { kind: "restore", goal: st.goal, steps: st.steps }); } catch {}
+});

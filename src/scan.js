@@ -1,0 +1,1441 @@
+// Rackr page script: finds products on any shopping page, applies the popup's filter.
+(() => {
+  // after an extension reload the old copy is orphaned: replace it
+  const alive = (() => { try { return !!chrome.runtime?.id; } catch { return false; } })();
+  if (window.__rackrScan && window.__rackrAlive?.()) return;
+  document.getElementById("rackr-root")?.remove();
+  window.__rackrScan = true;
+  window.__rackrAlive = () => { try { return !!chrome.runtime?.id; } catch { return false; } };
+  if (!alive) return;
+  const E = globalThis.RackrEngine;
+  const gsap = globalThis.gsap;
+  var X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+  var LEFT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
+  var RIGHT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+  var MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+  var ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  var CSS = `
+.nav{display:flex;gap:6px}.nav .icon:disabled{opacity:.35;cursor:default}
+.ask{display:flex;align-items:center;gap:6px;margin:0 22px 10px;padding:5px;border-radius:14px;background:#fff;border:1px solid #e3e3e8;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.ask input{flex:1;border:0;outline:0;background:none;font:inherit;font-size:14px;color:#1d1d1f;padding:6px 4px;min-width:0}
+.ask .mic,.ask .go{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none}
+.ask .mic{background:#f0f0f3;color:#1d1d1f}.ask .go{background:#1d1d1f;color:#fff}
+.ask .mic.on{background:#1d1d1f;color:#fff;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(29,29,31,.12)}}
+.fl{grid-column:1/-1;display:flex;flex-direction:column;gap:14px}
+.route{display:flex;align-items:baseline;gap:8px;font-size:20px;font-weight:700;letter-spacing:-.02em}
+.route small{font-size:13px;font-weight:500;color:#86868b;letter-spacing:0}
+.months{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-items:end;height:92px}
+.months div{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;font-size:10px;color:#86868b}
+.months i{display:block;width:100%;border-radius:4px 4px 2px 2px;background:#e3e3e8;min-height:3px}
+.months .best i{background:#1d1d1f}.months .best{color:#1d1d1f;font-weight:700}
+.rows{display:flex;flex-direction:column;border-radius:14px;background:#fff;border:1px solid #ececf0;overflow:hidden}
+.row{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:12px 14px;text-decoration:none;color:inherit;border-top:1px solid #f0f0f3}
+.row:first-child{border-top:0}.row:hover{background:#f7f7fa}
+.row .n{font-size:12px;color:#86868b;font-weight:600}
+.row b{font-size:14px;font-weight:600;display:block}.row span{font-size:12px;color:#86868b}
+.row .p{font-size:15px;font-weight:700;white-space:nowrap;text-align:right}.row .p em{display:block;font-style:normal;font-size:11px;font-weight:500;color:#86868b}.row .p em.top{color:#1a7f37;font-weight:600}
+.hint{font-size:13px;color:#6e6e73;line-height:1.5}
+.plan{grid-column:1/-1;display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:18px;background:#fff;border:1px solid #e3e3e8}
+.plan .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.plan label{min-width:0}.plan input:not([type=radio]):not([type=checkbox]),.plan select{width:100%;box-sizing:border-box}
+.plan label{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.plan label>span{font-size:12px;font-weight:600;color:#6e6e73}
+.plan input:not([type=radio]):not([type=checkbox]),.plan select{height:40px;border-radius:10px;border:1px solid #d9d9df;padding:0 10px;font:inherit;font-size:14px;color:#1d1d1f;background:#fbfbfd;min-width:0}
+.plan input:focus-visible,.plan select:focus-visible{outline:2px solid #0a84ff;outline-offset:1px}
+.seg2{display:flex;gap:6px;padding:3px;border-radius:12px;background:#f0f0f3}
+.seg2 label{flex:1;flex-direction:row;align-items:center;justify-content:center;gap:6px;padding:8px;border-radius:9px;font-weight:500;cursor:pointer}
+.seg2 label:has(input:checked){background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg2 input{accent-color:#1d1d1f}
+.plan .chk{flex-direction:row;align-items:center;gap:8px;font-weight:500}.plan .chk input{accent-color:#1d1d1f;width:16px;height:16px}
+.dy{display:flex;flex-direction:column;gap:8px}.dy .lab{font-size:12px;font-weight:600;color:#6e6e73}
+.chips2{display:flex;flex-wrap:wrap;gap:6px}.chips2 .none{font-size:13px;color:#86868b}
+.dchip{display:inline-flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:999px;background:#1d1d1f;color:#fff;font-size:13px;font-weight:500}
+.dchip button{width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:14px;line-height:1}
+.addd{display:flex;gap:8px}.addd input{flex:1}.addb{padding:0 14px;border-radius:10px;background:#f0f0f3;font-size:13px;font-weight:600}
+.seg2 label{font-size:13px}
+.plan .search{height:44px;border-radius:12px;background:#1d1d1f;color:#fff;font-size:15px;font-weight:600}
+.pick{display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:18px;background:#1d1d1f;color:#fff}
+.pick .lbl{font-size:11px;font-weight:600;letter-spacing:.02em;color:#a1a1a6}
+.pick .pk{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.pick b{display:block;font-size:19px;font-weight:700;letter-spacing:-.02em}.pick .pk span{font-size:12px;color:#a1a1a6}
+.pick strong{font-size:26px;font-weight:700;letter-spacing:-.03em;white-space:nowrap}
+.go2{align-self:flex-start;padding:9px 16px;border-radius:999px;background:#fff;color:#1d1d1f;font-size:13px;font-weight:600}
+.sec{font-size:12px;font-weight:600;color:#86868b;margin:4px 2px -4px}
+.row.dest{grid-template-columns:1fr auto}
+.confirm.wide{grid-column:1/-1}
+.agent{padding:0 22px;display:flex;flex-direction:column;gap:10px}.agent:empty{display:none}
+.log{margin:10px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;max-height:180px;overflow:auto}
+.log li{position:relative;padding-left:20px;font-size:13px;color:#6e6e73;line-height:1.4}
+.log li::before{content:"";position:absolute;left:4px;top:6px;width:7px;height:7px;border-radius:50%;background:#c7c7cc}
+.log li.now{color:#1d1d1f;font-weight:500}.log li.now::before{background:#1d1d1f;animation:pulse 1.2s infinite}
+.confirm{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px;background:#fff;border:1px solid #e3e3e8}
+.confirm p{font-size:14px;font-weight:500}.confirm div{display:flex;gap:8px;justify-content:flex-end}
+.confirm input{height:38px;border-radius:10px;border:1px solid #d9d9df;padding:0 12px;font:inherit;font-size:14px}
+.confirm button{padding:8px 16px;border-radius:10px;font-size:14px;font-weight:600;background:#ececf0}.confirm .yes{background:#1d1d1f;color:#fff}
+.answer{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:14px;background:#fff;border:1px solid #ececf0;margin-bottom:6px}
+.answer p{font-size:14px;line-height:1.5}
+.item{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-top:1px solid #f0f0f3;text-decoration:none;color:inherit}
+.item b{font-size:13px;font-weight:600}.item em{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;font-weight:700;font-size:14px;white-space:nowrap}
+.item span{font-size:12px;color:#86868b}a.item:hover b{text-decoration:underline}
+.verify{grid-column:1/-1;justify-self:start;padding:10px 16px;border-radius:12px;background:#1d1d1f;color:#fff;text-decoration:none;font-size:14px;font-weight:600}.hint b{color:#1d1d1f}
+:host{all:initial}*{box-sizing:border-box;margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}svg{width:16px;height:16px}
+.sheet{position:fixed;top:12px;right:12px;bottom:12px;z-index:2147483647;width:min(520px,calc(100vw - 24px));display:flex;flex-direction:column;background:rgba(251,251,253,.96);backdrop-filter:blur(24px);color:#1d1d1f;border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.06);overflow:hidden}
+header{display:flex;justify-content:space-between;align-items:flex-start;padding:22px 22px 8px}
+h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-size:13px;margin-top:2px}
+.icon{display:grid;place-items:center;width:34px;height:34px;border-radius:999px;background:#ececf0}.icon:hover{background:#e2e2e7}
+.status{display:flex;align-items:center;gap:10px;padding:6px 22px 12px;font-size:13px;color:#6e6e73;border-bottom:1px solid #ececf0}
+.txt{flex:1}.bar{display:block;width:120px;height:3px;border-radius:3px;background:#e8e8ed;overflow:hidden;transition:opacity .4s}.bar em{display:block;height:100%;width:0;background:#1d1d1f;transition:width .3s}
+.stop{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:#ececf0}
+.grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:18px 12px;padding:16px 22px 28px;align-content:start}
+.card{text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:5px}
+.ph{position:relative;aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:#f0f0f3}
+.ph img{width:100%;height:100%;object-fit:cover;transition:transform .5s}.card:hover img{transform:scale(1.04)}
+.off{position:absolute;top:8px;left:8px;padding:3px 8px;border-radius:999px;background:#1d1d1f;color:#fff;font-size:12px;font-weight:700}
+.t{font-size:13px;font-weight:500;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pr{display:flex;gap:6px;align-items:baseline;font-size:13px;font-weight:600;white-space:nowrap}.pr s{color:#86868b;font-weight:400;font-size:12px}
+.sv{font-size:12px;color:#1a7f37;font-weight:500}
+.empty{grid-column:1/-1;text-align:center;color:#86868b;font-size:14px;padding:36px 0}
+.card:focus-visible,button:focus-visible{outline:2px solid #0a84ff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}`;
+
+  const S = { products: [], deep: null, filter: null, loading: false, stop: false, currency: "" };
+
+  // ---------------- generic DOM extraction ----------------
+  const SKIP = "script,style,noscript,svg,header,nav,footer,aside,label,select,option,form,#rackr-root,[role=navigation],[role=dialog],[class*=facet i],[class*=refinement i],[id*=refinement i],[class*=breadcrumb i],[class*=minicart i],[class*=sidebar i]";
+
+  // every open shadow root too (web-component storefronts)
+  function roots() {
+    const out = [document];
+    const walk = (r, depth) => {
+      if (depth > 4) return;
+      for (const el of r.querySelectorAll("*")) if (el.shadowRoot && el.id !== "rackr-root") { out.push(el.shadowRoot); walk(el.shadowRoot, depth + 1); }
+    };
+    try { walk(document, 0); } catch {}
+    return out;
+  }
+  const NOT_PRICE = /emi|\/\s?mo\b|month|per\s|\/\s?(kg|g|ml|l|unit|pc)\b|cashback|coupon|shipping|delivery|free over|orders? above|cart|subtotal|total|offer price|best price|with code|use code|bank offer|effective price/i;
+  const visible = (el) => el.getClientRects().length > 0;
+  let ownOnly = new WeakSet();
+  const priceText = (el) => (ownOnly.has(el) ? [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join(" ") : el.textContent);
+
+  function priceElements() {
+    const out = new Set();
+    for (const r of roots()) {
+      const base = r === document ? document.body : r;
+      if (!base) continue;
+      const tw = document.createTreeWalker(base, NodeFilter.SHOW_TEXT, {
+        acceptNode: (n) => (n.nodeValue.length < 60 && /\d|₹|\$|€|£/.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+      });
+      const checked = new Set();
+      while (tw.nextNode()) {
+        let el = tw.currentNode.parentElement;
+        if (!el || checked.has(el)) continue;
+        checked.add(el);
+        // "₹" and "1,299" can sit in sibling spans: climb one level if needed
+        if (!E.HAS_PRICE.test(el.textContent) && el.parentElement && el.parentElement.textContent.length < 40) el = el.parentElement;
+        const t = el.textContent;
+        if (t.length > 60 || !E.HAS_PRICE.test(t)) continue;
+        const ctx = el.parentElement && el.parentElement.textContent.length < 90 ? el.parentElement.textContent : t;
+        if (el.closest(SKIP) || NOT_PRICE.test(ctx) || !visible(el)) continue;
+        out.add(el);
+        if (out.size > 6000) return [...out];
+      }
+      // prices split across spans ("₹" + "1,299")
+      r.querySelectorAll("[class*=price i],[data-testid*=price i],[itemprop=price]").forEach((el) => {
+        const t = el.textContent;
+        const ctx = el.parentElement && el.parentElement.textContent.length < 90 ? el.parentElement.textContent : t;
+        if (!el.closest(SKIP) && t.length < 80 && /\d/.test(t) && !NOT_PRICE.test(ctx) && visible(el)) out.add(el);
+      });
+    }
+    // keep innermost: drop an element if a child of it is also a price element
+    // keep innermost; a parent that also has its own price text ("₹899 <s>₹2,999</s>") stays, read by its own text only
+    const drop = new Set();
+    for (const el of out) for (let p = el.parentElement, i = 0; p && i < 6; p = p.parentElement, i++) if (out.has(p)) drop.add(p);
+    ownOnly = new WeakSet();
+    for (const p of drop) {
+      const own = [...p.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join(" ");
+      if (E.HAS_PRICE.test(own)) { ownOnly.add(p); drop.delete(p); }
+    }
+    return [...out].filter((el) => !drop.has(el));
+  }
+
+  let memo = new Map();
+  const cached = (k, el, fn) => { let m = memo.get(el); if (!m) memo.set(el, (m = {})); return k in m ? m[k] : (m[k] = fn()); };
+  function hasPrice(el) {
+    return cached("hp", el, () => E.HAS_PRICE.test(el.textContent) || !!el.querySelector("[class*=price i],[itemprop=price]"));
+  }
+
+  const letters = (t) => t.replace(/(₹|rs\.?|inr|\$|usd|€|£)\s?[\d,.]+|[\d,.]+\s?(₹|€|£|inr)|\(?\d+%\s?off\)?/gi, "").replace(/[^\p{L}]/gu, "").length;
+  const LINK = (n) => n.tagName === "A" || n.querySelector("a[href]") || n.closest("a[href]");
+  // one product's worth of prices: few distinct values, modest text
+  const single = (n) => cached("sg", n, () => {
+    const t = n.textContent;
+    return t.length <= 8000 && new Set(E.findPrices(t)).size <= 4;
+  });
+  const lettersOf = (n) => cached("lt", n, () => letters(n.textContent));
+  const linked = (n) => cached("ln", n, () => !!LINK(n));
+  function cardFor(el) {
+    let node = el, fallback = null, best = null;
+    for (let depth = 0; node && node !== document.body && depth < 14; depth++, node = node.parentElement) {
+      const parent = node.parentElement;
+      if (!parent) break;
+      if (!single(node)) break;
+      const rich = lettersOf(node) >= 3; // has a title, not just prices
+      if (!fallback && rich && linked(node) && node.querySelector("img,picture,[style*=background-image]")) fallback = node;
+      if (!rich || !linked(node)) continue;
+      let alike = 0;
+      for (const c of parent.children) {
+        if (c !== node && c.tagName === node.tagName && hasPrice(c) && lettersOf(c) >= 3) alike++;
+        if (alike >= 2) { best = node; break; }
+      }
+    }
+    return best || fallback;
+  }
+
+  let struckCache = new WeakMap();
+  function isStruck(el, card) {
+    for (let n = el; n && n !== card; n = n.parentElement) {
+      if (/^(S|DEL|STRIKE)$/.test(n.tagName)) return true;
+      let td = struckCache.get(n);
+      if (td === undefined) { td = getComputedStyle(n).textDecorationLine || ""; struckCache.set(n, td); }
+      if (td && td.includes("line-through")) return true;
+      if (/strike|line-?through|crossed|compare|mrp|(old|was|original|regular|list|before|full|retail)[-_ ]?price|price[-_ ]?(old|was|before|regular|original|full|compare)|price--regular|a-text-price/i.test(n.className + " " + (n.getAttribute("data-testid") || ""))) return true;
+    }
+    return false;
+  }
+
+  function imgOf(card) {
+    const img = [...card.querySelectorAll("img")].find((i) => !/data:|sprite|icon|logo|badge|rating/i.test((i.currentSrc || i.src || "") + i.className)) || card.querySelector("img");
+    if (img) {
+      const src = [img.currentSrc, img.src, img.dataset.src, img.dataset.lazySrc, img.dataset.original, img.getAttribute("data-srcset")?.split(" ")[0], img.srcset?.split(" ")[0]].find((u) => u && !u.startsWith("data:"));
+      if (src) return { src, alt: img.alt };
+    }
+    const bg = card.querySelector("[style*=background-image]");
+    const m = bg?.style.backgroundImage.match(/url\(["']?(.*?)["']?\)/);
+    if (!m) { const so = card.querySelector("source[srcset],source[data-srcset]"); const u = (so?.srcset || so?.dataset.srcset || "").split(" ")[0]; if (u) return { src: u, alt: img?.alt || "" }; }
+    return { src: m ? m[1] : "", alt: img?.alt || "" };
+  }
+
+  function titleOf(card, alt) {
+    const parts = [];
+    for (const h of card.querySelectorAll("h1,h2,h3,h4,[class*=brand i],[class*=title i],[class*=name i],[class*=product-product]")) {
+      const t = h.textContent.trim().replace(/\s+/g, " ");
+      if (!t || t.length > 120 || E.HAS_PRICE.test(t) || parts.some((p) => p.includes(t) || t.includes(p))) continue;
+      parts.push(t);
+      if (parts.length === 2) break;
+    }
+    const clean = (t) => t.replace(/^(sponsored( ad)?|ad\b|bestseller|new arrival|new in|trending)\s*[-:|·]?\s*/i, "").trim();
+    const good = parts.map(clean).filter((t) => t.length > 2 && !/^(sponsored|bazaar|ad|new|sale|bestseller|trending|only on \w+)$/i.test(t));
+    if (good.length) return good.join(" ");
+    if (alt) return alt;
+    const a = card.querySelector("a[title]");
+    return (a?.title || card.querySelector("a")?.textContent || "").trim().replace(/\s+/g, " ").slice(0, 140);
+  }
+
+  function extract() {
+    try { return extractInner(); } catch (e) { console.warn("[rackr]", e); return []; }
+  }
+  function extractInner() {
+    struckCache = new WeakMap();
+    memo = new Map();
+    const cards = new Map();
+    for (const el of priceElements()) {
+      const c = cardFor(el);
+      if (!c) continue;
+      if (!cards.has(c)) cards.set(c, []);
+      cards.get(c).push(el);
+    }
+    // drop cards that contain other cards
+    const list = [...cards.keys()];
+    const inner = list.filter((c) => !list.some((o) => o !== c && c.contains(o)));
+    const products = [];
+    const seen = new Set();
+    for (const card of inner) {
+      const els = cards.get(card);
+      const struck = [], live = [];
+      let currency = "";
+      for (const el of els) {
+        const t = priceText(el);
+        const ps = E.findPrices(t);
+        if (!ps.length) { const n = E.parseNumber(t); if (n && /\d/.test(t) && t.length < 20) ps.push(n); }
+        currency = currency || E.currencyOf(t);
+        (isStruck(el, card) ? struck : live).push(...ps);
+      }
+      const all = [...live, ...struck];
+      if (!all.length) continue;
+      const price = live.length ? Math.min(...live) : Math.min(...all);
+      let original = struck.length ? Math.max(...struck) : null;
+      if (!original && live.length > 1 && Math.max(...live) > price * 1.03) original = Math.max(...live);
+      if (original && original <= price) original = null;
+      const text = card.innerText || card.textContent;
+      if (original && original > price * 20) original = null; // parse glitch, not a 95% sale
+      const discount = E.discountOf(price, original, E.explicitDiscount(text));
+      const { src, alt } = imgOf(card);
+      const link = card.closest("a[href]") || card.querySelector("a[href]");
+      const url = link ? link.href : "";
+      const title = titleOf(card, alt);
+      const key = url ? url.split(/[?#]/)[0] : (src || "") + "|" + title + "|" + price;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      S.currency = S.currency || currency;
+      products.push({ id: key, title, url, img: src, price, original, discount, currency, el: card, desc: text.slice(0, 300) });
+    }
+    return products;
+  }
+
+  // ---------------- H&M deep scan (all pages via its JSON) ----------------
+  const HM = {
+    ok: () => /(^|\.)hm\.com$/.test(location.hostname) && !!document.getElementById("__NEXT_DATA__") && /\.html$/.test(location.pathname),
+    async run(progress) {
+      const id = JSON.parse(document.getElementById("__NEXT_DATA__").textContent).buildId;
+      const path = location.pathname.replace(/^\//, "").replace(/\.html$/, "");
+      const q = new URLSearchParams(location.search);
+      const page = async (n) => {
+        q.set("page", n);
+        const r = await fetch(`${location.origin}/hm-product-listing/_next/data/${id}/${path}.json?${q}`, { credentials: "include" });
+        if (!r.ok) throw new Error(`H&M ${r.status}`);
+        return (await r.json())?.pageProps?.plpProps?.productListingSectionProps?.productListingData;
+      };
+      const first = await page(1);
+      if (!first?.hits) throw new Error("No product list on this page");
+      const total = Math.min(first.totalHits || 0, 150 * 36);
+      const pages = Math.ceil(total / 36);
+      const out = new Map();
+      const add = (hits) => (hits || []).forEach((h) => out.set(h.articleCode, HM.slim(h)));
+      add(first.hits);
+      let next = 2, done = 1;
+      await Promise.all(Array.from({ length: 4 }, async () => {
+        while (next <= pages && !S.stop) {
+          const n = next++;
+          try { add((await page(n))?.hits); } catch {}
+          progress(`Scanning all of H&M: ${out.size} / ${total}`, ++done / pages);
+        }
+      }));
+      return [...out.values()];
+    },
+    slim(h) {
+      const red = (h.prices || []).find((x) => x.priceType === "redPrice");
+      const white = (h.prices || []).find((x) => x.priceType === "whitePrice");
+      const price = red ? red.price : (white || (h.prices || [])[0] || {}).price;
+      const original = red && white ? white.price : null;
+      const explicit = parseInt(String(h.discountPercentage || "").replace(/\D/g, "")) || 0;
+      return {
+        id: h.articleCode, title: String(h.title || "").replace(/\s+/g, " ").trim(), url: location.origin + h.pdpUrl,
+        img: h.imageModelSrc || h.imageProductSrc, img2: h.imageProductSrc, price, original,
+        discount: E.discountOf(price, original, explicit), currency: "₹",
+        color: (h.swatches || []).map((s) => s.colorName).join(" "), category: h.category || "",
+        desc: (h.galleryImages || []).map((g) => g.altText).filter(Boolean).join(" "),
+      };
+    },
+  };
+
+  // ---------------- auto load more (infinite scroll / "load more" buttons) ----------------
+  async function loadMore(progress) {
+    const all = new Map();
+    const merge = () => { for (const p of extract()) all.set(p.id, p); return all.size; };
+    let stable = 0, last = merge();
+    const t0 = Date.now();
+    for (let round = 0; round < 400 && stable < 3 && !S.stop && Date.now() - t0 < 150000 && all.size < 3000; round++) {
+      window.scrollBy({ top: Math.max(600, innerHeight * 0.9), behavior: "instant" });
+      if (innerHeight + scrollY >= document.documentElement.scrollHeight - 50) {
+        // only in-page "load more" controls: never a link that leaves the page
+        const btn = [...document.querySelectorAll("button,[role=button],a")].find((b) => {
+          if (!/^(load|show|view|see) more\b|^more (products|items|results)$/i.test(b.textContent.trim()) || !b.offsetParent || b.closest("#rackr-root") || b.disabled) return false;
+          if (b.tagName !== "A") return true;
+          const h = b.getAttribute("href") || "";
+          return !h || h === "#" || h.startsWith("javascript:");
+        });
+        if (btn) btn.click();
+        await new Promise((r) => setTimeout(r, 1200));
+        const n = merge();
+        stable = n > last ? 0 : stable + 1;
+        last = n;
+      } else {
+        await new Promise((r) => setTimeout(r, 250));
+        last = merge();
+      }
+      progress(`Loading more products… ${all.size} found`, Math.min(0.95, (Date.now() - t0) / 150000));
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
+    return [...all.values()];
+  }
+
+  // ---------------- Skyscanner: cheapest dates across months ----------------
+  const FLY = {
+    ok: () => /(^|\.)skyscanner\./.test(location.hostname),
+    culture() {
+      const c = decodeURIComponent((document.cookie.match(/(?:^|; )ssculture=([^;]+)/) || [])[1] || "");
+      const get = (k) => (c.match(new RegExp(k + ":+([^&|;]+)")) || [])[1];
+      const tld = location.hostname.split(".skyscanner.")[1] || "net";
+      const byTld = { "co.in": ["IN", "INR"], "com": ["US", "USD"], "co.uk": ["UK", "GBP"], "net": ["UK", "GBP"], "ae": ["AE", "AED"], "com.au": ["AU", "AUD"], "ca": ["CA", "CAD"], "com.sg": ["SG", "SGD"] }[tld] || ["UK", "GBP"];
+      return { market: get("market") || byTld[0], currency: get("currency") || byTld[1], locale: get("locale") || "en-GB" };
+    },
+    fromUrl() {
+      const m = location.pathname.match(/\/transport\/flights\/([a-z0-9]{3,4})\/([a-z0-9]{3,4})?/i);
+      return m ? { from: m[1].toUpperCase(), to: (m[2] || "").toUpperCase() } : {};
+    },
+    async get(url) {
+      const r = await fetch(url, { credentials: "include", headers: { accept: "application/json" } });
+      if (r.status === 403 || r.status === 429) {
+        let to = "";
+        try { to = (await r.json()).redirect_to || ""; } catch {}
+        const err = new Error("Skyscanner wants to check you're human. Open the check, solve it, then ask again.");
+        err.verify = to ? new URL(to, location.origin).href : location.href;
+        throw err;
+      }
+      if (!r.ok) throw new Error(`Skyscanner returned ${r.status}`);
+      return r.json();
+    },
+    async place(q, c) {
+      q = q.trim();
+      const known = CITIES[q.toLowerCase().replace(/\s+(city|airport)$/, "")];
+      if (known) return { id: known[0], code: known[0], name: known[1] };
+      if (/^[a-z]{3,4}$/i.test(q) && q === q.toUpperCase()) { const nm = Object.values(CITIES).find((v) => v[0] === q); return { id: q, code: q, name: nm ? nm[1] : q }; }
+      const list = await FLY.get(`/g/autosuggest-search/api/v1/search-flight/${c.market}/${c.locale}/${encodeURIComponent(q)}`);
+      // only accept a suggestion that actually matches what was typed (no "north india" -> Goa)
+      const key = q.toLowerCase().replace(/[^a-z]/g, "").slice(0, 4);
+      const hit = (list || []).find((h) => [h.PlaceName, h.CityName, h.PlaceId, h.IataCode, h.ResultingPhrase].some((v) => String(v || "").toLowerCase().replace(/[^a-z]/g, "").includes(key)));
+      if (!hit) throw new Error(`Couldn't find an airport for "${q}". Try a city or airport name.`);
+      return { id: hit.PlaceId, code: hit.IataCode || hit.PlaceId, name: hit.CityName || hit.PlaceName || hit.PlaceId };
+    },
+    async places(q, c) {
+      const reg = globalThis.RackrAsk.regionOf(q);
+      if (reg) return Promise.all(reg.map((code) => FLY.place(code, c)));
+      return [await FLY.place(q, c)];
+    },
+    // several origins/destinations (regions) or exact dates: cheapest per date across every route
+    async runMulti(intent, c, froms, tos, progress) {
+      const pairs = froms.flatMap((f) => tos.map((t) => [f, t])).filter(([f, t]) => f.code !== t.code).slice(0, 12);
+      // stay gentle with Skyscanner: at most ~40 calendar requests per search
+      if (pairs.length * intent.months.length > 40) { intent = { ...intent, months: intent.months.slice(0, Math.max(1, Math.floor(40 / pairs.length))), capped: true }; }
+      const want = intent.dates ? new Set(intent.dates) : null;
+      const best = [];
+      const monthMin = new Map(intent.months.map((m) => [m, null]));
+      for (let i = 0; i < pairs.length && !S.stop; i++) {
+        const [f, t] = pairs[i];
+        const map = await FLY.oneWay(c, f, t, intent.months, intent, `${f.name} → ${t.name}`, i * intent.months.length, pairs.length * intent.months.length + 1);
+        for (const d of map.values()) {
+          if (want && !want.has(d.date.toDateString())) continue;
+          if (intent.maxPrice && d.price > intent.maxPrice) continue;
+          best.push({ ...d, route: { from: f, to: t } });
+          const mk = `${d.date.getFullYear()}-${String(d.date.getMonth() + 1).padStart(2, "0")}`;
+          if (monthMin.has(mk) && (monthMin.get(mk) == null || d.price < monthMin.get(mk))) monthMin.set(mk, d.price);
+        }
+      }
+      best.sort((a, b) => a.price - b.price || a.date - b.date);
+      const label = (arr, q) => (arr.length > 1 ? q.replace(/\b\w/g, (x) => x.toUpperCase()) : arr[0].name);
+      return { from: { name: label(froms, intent.from), code: froms[0].code }, to: { name: label(tos, intent.to), code: tos[0].code }, months: [...monthMin].map(([m, min]) => ({ m, min })), best, currency: c.currency, intent };
+    },
+    async run(intent, progress) {
+      const c = FLY.culture();
+      if (!intent.from) { const e = new Error("Which city or airport are you flying from?"); e.needFrom = true; throw e; }
+      if (!intent.to) throw new Error('Tell me where to, e.g. "cheapest flight from Delhi to Goa this year".');
+      progress("Finding airports…", 0.05);
+      const froms = await FLY.places(intent.from, c);
+      const tos = await FLY.places(intent.to, c);
+      if (!intent.roundTrip && (froms.length > 1 || tos.length > 1 || intent.dates)) return FLY.runMulti(intent, c, froms, tos, progress);
+      const from = froms[0], to = tos[0];
+      if (intent.roundTrip) return FLY.runReturn(intent, c, from, to, progress);
+      const days = [], months = [];
+      for (let i = 0; i < intent.months.length && !S.stop; i++) {
+        const m = intent.months[i];
+        progress(`Checking ${monthName(m)}…`, (i + 1) / (intent.months.length + 1));
+        let j;
+        try { j = await FLY.get(`/g/monthviewservice/${c.market}/${c.currency}/${c.locale}/calendar/${from.id}/${to.id}/${m}/?profile=minimalmonthviewgridv2`); }
+        catch (e) { if (/human/.test(e.message)) throw e; months.push({ m, min: null }); continue; }
+        const row = (j.PriceGrids && j.PriceGrids.Grid && j.PriceGrids.Grid[0]) || [];
+        let min = null;
+        row.forEach((cell, d) => {
+          if (!cell) return;
+          const date = new Date(`${m}-${String(d + 1).padStart(2, "0")}T00:00:00`);
+          if (date < new Date(new Date().toDateString())) return;
+          if (intent.weekends && date.getDay() !== 0 && date.getDay() !== 6) return;
+          for (const k of intent.directOnly ? ["Direct"] : ["Direct", "Indirect"]) {
+            const p = cell[k] && cell[k].Price;
+            if (!p || (intent.maxPrice && p > intent.maxPrice)) continue;
+            const trace = (j.Traces || {})[(cell[k].TraceRefs || [])[0]] || "";
+            const ts = (trace.match(/:(\d{12})\*/) || [])[1];
+            const seen = ts ? Date.UTC(+ts.slice(0, 4), +ts.slice(4, 6) - 1, +ts.slice(6, 8), +ts.slice(8, 10), +ts.slice(10, 12)) : null;
+            days.push({ date, price: p, direct: k === "Direct", airline: trace.split("*").pop() || "", seen });
+            if (min == null || p < min) min = p;
+          }
+        });
+        months.push({ m, min });
+        await new Promise((r) => setTimeout(r, 250 + Math.random() * 200)); // stay gentle, like a person clicking months
+      }
+      // one entry per date: its cheapest option
+      const byDate = new Map();
+      for (const d of days) { const k = d.date.toDateString(); if (!byDate.has(k) || d.price < byDate.get(k).price) byDate.set(k, d); }
+      const best = [...byDate.values()].sort((a, b) => a.price - b.price || a.date - b.date);
+      return { from, to, months, best, currency: c.currency, intent };
+    },
+    // explore: cheapest destinations from one origin or a whole region, using Skyscanner's Everywhere and country views
+    async explore(intent, progress) {
+      const A = globalThis.RackrAsk;
+      const c = FLY.culture();
+      if (!intent.from) { const e = new Error("Which city, airport or region are you flying from?"); e.needFrom = true; throw e; }
+      let origins = await FLY.places(intent.from, c);
+      if (intent.scope === "intl" && origins.length > 1) origins = origins.filter((o) => A.INTL.has(o.code));
+      if (!origins.length) throw new Error("None of those airports has international flights.");
+      const read = async (path) => {
+        const r = await chrome.runtime.sendMessage({ type: "page:read", url: location.origin + path }).catch(() => null);
+        if (r && r.blocked) { const e = new Error("Skyscanner wants to check you're human. Open the check, solve it, then ask again."); e.verify = location.origin + path; throw e; }
+        return r || { text: "", links: [] };
+      };
+      const yymm = (m) => m.slice(2, 4) + m.slice(5, 7);
+      const m0 = intent.dates ? (() => { const d = new Date(intent.dates[0]); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; })() : intent.monthSet ? intent.months[0] : null;
+      const q = `?adultsv2=1&cabinclass=economy&rtn=${intent.roundTrip ? 1 : 0}${m0 ? `&oym=${yymm(m0)}${intent.roundTrip ? `&iym=${yymm(m0)}` : ""}` : ""}`;
+      const home = (c.market || "").toLowerCase().replace("uk", "gb");
+      // 1) Everywhere view for every origin (3 at a time in the background)
+      let done = 0;
+      const perOrigin = await Promise.all(origins.map(async (o) => {
+        const ev = await read(`/transport/flights-from/${o.code.toLowerCase()}/${q}`);
+        progress(`Checked ${++done} of ${origins.length} airports…`, 0.1 + (done / origins.length) * 0.5);
+        const list = [];
+        for (const m of ev.text.matchAll(/(Direct|1\+ stops) flights to ([^\n]+?) from (?:₹|Rs\.?|INR|\$|£|€|AED)\s?([\d,.]+)\./g)) {
+          const name = m[2].trim();
+          const l = ev.links.find((x) => x.text.includes(name) && /\/transport\/flights\/[a-z0-9]+\/([a-z]{2})\//.test(x.href));
+          list.push({ country: name, cc: l ? l.href.match(/\/transport\/flights\/[a-z0-9]+\/([a-z]{2})\//)[1] : null, price: E.parseNumber(m[3]), direct: m[1] === "Direct", origin: o });
+        }
+        return list;
+      }));
+      // 2) best origin per country, then scope + visa filters
+      const byCountry = new Map();
+      for (const k of perOrigin.flat()) { const p = byCountry.get(k.country); if (!p || k.price < p.price) byCountry.set(k.country, k); }
+      let countries = [...byCountry.values()];
+      if (!countries.length) throw new Error("Couldn't read Skyscanner's Everywhere view right now. Try again in a minute.");
+      const homeName = (countries.find((k) => k.cc === home) || {}).country || "India";
+      countries.forEach((k) => { k.home = k.cc === home; k.visa = k.home ? null : A.visaOf(k.country); });
+      if (intent.scope === "intl") countries = countries.filter((k) => !k.home);
+      if (intent.scope === "domestic") countries = countries.filter((k) => k.home);
+      if (intent.visaFree) countries = countries.filter((k) => k.home || k.visa);
+      countries.sort((a, b) => a.price - b.price);
+      if (!countries.length) throw new Error(intent.visaFree ? "No visa-free countries showed up in those fares. Try another month or drop visa-free." : "No fares found for that search.");
+      // 3) cities for the cheapest few countries, from their cheapest origin
+      const dests = [];
+      const topC = countries.slice(0, 5);
+      done = 0;
+      await Promise.all(topC.map(async (k) => {
+        if (!k.cc) return;
+        const page = await read(`/transport/flights/${k.origin.code.toLowerCase()}/${k.cc}/${q}`);
+        progress(`Cities in ${k.country}…`, 0.65 + (++done / topC.length) * 0.3);
+        for (const m of page.text.matchAll(/\n([^\n]{2,40})\nFlights\n[^\n]*\n(Direct|1\+ stops)\n(?:₹|Rs\.?|INR|\$|£|€|AED)\s?([\d,.]+)/g))
+          dests.push({ city: m[1].trim(), country: k.country, direct: m[2] === "Direct", price: E.parseNumber(m[3]), origin: k.origin, home: k.home, visa: k.visa });
+      }));
+      // every other country stays in the list at country level
+      for (const k of countries) if (!dests.some((d) => d.country === k.country)) dests.push({ city: k.country, country: k.country, direct: k.direct, price: k.price, origin: k.origin, home: k.home, visa: k.visa, countryOnly: true });
+      dests.sort((a, b) => a.price - b.price);
+      const label = origins.length > 1 ? intent.from.replace(/\b\w/g, (x) => x.toUpperCase()) : origins[0].name;
+      return { origin: { name: label, multi: origins.length > 1, count: origins.length }, dests, currency: c.currency, intent, homeName, month: m0 };
+    },
+    // cheapest fare per day for one direction across months: Map(dateKey -> {date, price, direct, airline, seen})
+    async oneWay(c, a, b, months, intent, label, step, total) {
+      const map = new Map();
+      for (let i = 0; i < months.length && !S.stop; i++) {
+        const m = months[i];
+        progress(`${label} ${monthName(m)}…`, (step + i + 1) / total);
+        let j;
+        try { j = await FLY.get(`/g/monthviewservice/${c.market}/${c.currency}/${c.locale}/calendar/${a.id}/${b.id}/${m}/?profile=minimalmonthviewgridv2`); }
+        catch (e) { if (/human/.test(e.message)) throw e; continue; }
+        const row = (j.PriceGrids && j.PriceGrids.Grid && j.PriceGrids.Grid[0]) || [];
+        row.forEach((cell, d) => {
+          if (!cell) return;
+          const date = new Date(`${m}-${String(d + 1).padStart(2, "0")}T00:00:00`);
+          if (date < new Date(new Date().toDateString())) return;
+          for (const k of intent.directOnly ? ["Direct"] : ["Direct", "Indirect"]) {
+            const p = cell[k] && cell[k].Price;
+            if (!p) continue;
+            const trace = (j.Traces || {})[(cell[k].TraceRefs || [])[0]] || "";
+            const ts = (trace.match(/:(\d{12})\*/) || [])[1];
+            const seen = ts ? Date.UTC(+ts.slice(0, 4), +ts.slice(4, 6) - 1, +ts.slice(6, 8), +ts.slice(8, 10), +ts.slice(10, 12)) : null;
+            const key = date.toDateString();
+            const prev = map.get(key);
+            if (!prev || p < prev.price) map.set(key, { date, price: p, direct: k === "Direct", airline: trace.split("*").pop() || "", seen });
+          }
+        });
+        await new Promise((r) => setTimeout(r, 250 + Math.random() * 200));
+      }
+      return map;
+    },
+    // round trip: pair each departure with the cheapest return about `stay` days later (plus or minus 2)
+    async runReturn(intent, c, from, to, progress) {
+      const months = intent.months;
+      const last = months[months.length - 1];
+      const nxt = new Date(`${last}-01T00:00:00`); nxt.setMonth(nxt.getMonth() + 1);
+      const backMonths = [...months, `${nxt.getFullYear()}-${String(nxt.getMonth() + 1).padStart(2, "0")}`];
+      const total = months.length + backMonths.length + 1;
+      const out = await FLY.oneWay(c, from, to, months, intent, "Outbound", 0, total);
+      const back = await FLY.oneWay(c, to, from, backMonths, intent, "Return", months.length, total);
+      const flex = intent.stay <= 3 ? 1 : 2;
+      const best = [];
+      const monthMin = new Map(months.map((m) => [m, null]));
+      for (const o of out.values()) {
+        let pick = null;
+        for (let n = intent.stay - flex; n <= intent.stay + flex; n++) {
+          if (n < 1) continue;
+          const rd = new Date(o.date); rd.setDate(rd.getDate() + n);
+          const b = back.get(rd.toDateString());
+          if (b && (!pick || b.price < pick.price)) pick = b;
+        }
+        if (!pick) continue;
+        const price = o.price + pick.price;
+        if (intent.maxPrice && price > intent.maxPrice) continue;
+        if (intent.weekends && o.date.getDay() !== 5 && o.date.getDay() !== 6) continue;
+        best.push({ date: o.date, ret: pick.date, price, direct: o.direct && pick.direct, airline: o.airline === pick.airline ? o.airline : [o.airline, pick.airline].filter(Boolean).join(" / "), seen: Math.min(o.seen || Infinity, pick.seen || Infinity) });
+        const mk = `${o.date.getFullYear()}-${String(o.date.getMonth() + 1).padStart(2, "0")}`;
+        if (monthMin.has(mk) && (monthMin.get(mk) == null || price < monthMin.get(mk))) monthMin.set(mk, price);
+      }
+      best.sort((a, b) => a.price - b.price || a.date - b.date);
+      return { from, to, months: [...monthMin].map(([m, min]) => ({ m, min })), best, currency: c.currency, intent };
+    },
+    link(r, d) {
+      const ymd = (x) => `${String(x.getFullYear()).slice(2)}${String(x.getMonth() + 1).padStart(2, "0")}${String(x.getDate()).padStart(2, "0")}`;
+      const rt = d.ret ? `${ymd(d.ret)}/` : "";
+      const fc = (d.route ? d.route.from : r.from).code.toLowerCase(), tc = (d.route ? d.route.to : r.to).code.toLowerCase();
+      return `${location.origin}/transport/flights/${fc}/${tc}/${ymd(d.date)}/${rt}?adultsv2=1&cabinclass=economy&rtn=${d.ret ? 1 : 0}${r.intent.directOnly ? "&preferdirects=true" : ""}`;
+    },
+  };
+  const C = (code, name, ...alias) => [code, name, alias];
+  const CITIES = Object.fromEntries([
+    C("DEL", "Delhi", "delhi", "new delhi", "dilli"), C("BOM", "Mumbai", "mumbai", "bombay"), C("BLR", "Bengaluru", "bangalore", "bengaluru", "blr"),
+    C("MAA", "Chennai", "chennai", "madras"), C("CCU", "Kolkata", "kolkata", "calcutta"), C("HYD", "Hyderabad", "hyderabad"),
+    C("GOI", "Goa", "goa", "dabolim"), C("GOX", "Goa (Mopa)", "mopa", "north goa"), C("PNQ", "Pune", "pune"), C("AMD", "Ahmedabad", "ahmedabad"),
+    C("JAI", "Jaipur", "jaipur"), C("COK", "Kochi", "kochi", "cochin"), C("TRV", "Thiruvananthapuram", "trivandrum", "thiruvananthapuram"),
+    C("LKO", "Lucknow", "lucknow"), C("PAT", "Patna", "patna"), C("GAU", "Guwahati", "guwahati"), C("IXC", "Chandigarh", "chandigarh"),
+    C("SXR", "Srinagar", "srinagar"), C("IXL", "Leh", "leh", "ladakh"), C("VNS", "Varanasi", "varanasi", "banaras"), C("ATQ", "Amritsar", "amritsar"),
+    C("BBI", "Bhubaneswar", "bhubaneswar"), C("IXB", "Bagdogra", "bagdogra", "siliguri"), C("UDR", "Udaipur", "udaipur"), C("IDR", "Indore", "indore"),
+    C("NAG", "Nagpur", "nagpur"), C("VTZ", "Visakhapatnam", "vizag", "visakhapatnam"), C("CJB", "Coimbatore", "coimbatore"), C("IXE", "Mangaluru", "mangalore", "mangaluru"),
+    C("DED", "Dehradun", "dehradun"), C("IXZ", "Port Blair", "port blair", "andaman"), C("RPR", "Raipur", "raipur"), C("BHO", "Bhopal", "bhopal"),
+    C("DXB", "Dubai", "dubai"), C("AUH", "Abu Dhabi", "abu dhabi"), C("DOH", "Doha", "doha"), C("SIN", "Singapore", "singapore"), C("BKK", "Bangkok", "bangkok"),
+    C("KUL", "Kuala Lumpur", "kuala lumpur", "kl"), C("DPS", "Bali", "bali", "denpasar"), C("CMB", "Colombo", "colombo", "sri lanka"), C("KTM", "Kathmandu", "kathmandu"),
+    C("MLE", "Male", "maldives", "male"), C("HKT", "Phuket", "phuket"), C("LOND", "London", "london"), C("NYCA", "New York", "new york", "nyc"),
+    C("PARI", "Paris", "paris"), C("TYOA", "Tokyo", "tokyo"), C("SFO", "San Francisco", "san francisco"), C("YTOA", "Toronto", "toronto"),
+    C("SYD", "Sydney", "sydney"), C("MEL", "Melbourne", "melbourne"), C("IST", "Istanbul", "istanbul"), C("FRA", "Frankfurt", "frankfurt"),
+  ].flatMap(([code, name, al]) => al.map((a) => [a, [code, name]])));
+  const monthName = (m) => new Date(`${m}-01T00:00:00`).toLocaleString(undefined, { month: "short", year: "numeric" });
+  const AIRLINES = { "6E": "IndiGo", AI: "Air India", UK: "Vistara", SG: "SpiceJet", QP: "Akasa Air", IX: "Air India Express", I5: "AIX Connect", G8: "Go First", EK: "Emirates", QR: "Qatar Airways", EY: "Etihad", SQ: "Singapore Airlines", BA: "British Airways", LH: "Lufthansa", FZ: "flydubai", G9: "Air Arabia", TG: "Thai Airways", AA: "American", DL: "Delta", UA: "United" };
+
+  // ---------------- Ask: prompt or voice ----------------
+  const isAlive = () => { try { return !!(chrome.runtime && chrome.runtime.id); } catch { return false; } };
+  const store = { set(v) { try { chrome.storage?.sync?.set(v).catch?.(() => {}); } catch {} } };
+  async function ask(prompt, opts) {
+    const A = globalThis.RackrAsk;
+    prompt = String(prompt || "").trim();
+    if (!prompt) return;
+    if (!isAlive()) { showSheet(); progress("Rackr was updated. Click the Rackr icon once (or reload this page) and ask again.", 1); return; }
+    root.querySelector(".ask input").value = prompt;
+    showSheet();
+    // 1) instant, exact: flights on Skyscanner, and price/discount ranking on any store
+    const quick = !FLY.ok() && !A.isFlightPrompt(prompt) ? A.localShop(prompt) : null;
+    const flightHere = FLY.ok() && (A.isFlightPrompt(prompt) || / to | se /i.test(` ${prompt} `) || /cheap|sasta|anywhere|everywhere|kahin/i.test(prompt));
+    if (quick && !S.deep) S.products = fresh();
+    if (!flightHere && !(quick && current().length)) {
+      // 2) anything else: the AI agent
+      const ai = await chrome.runtime.sendMessage({ type: "ai:status" }).catch(() => null);
+      if (ai && ai.ok) { $(".agent").innerHTML = ""; $(".grid").innerHTML = ""; chrome.runtime.sendMessage({ type: "agent:start", goal: prompt }); return; }
+    }
+    $(".agent").innerHTML = "";
+    S.stop = false; S.busy = true;
+    try {
+      if (FLY.ok() || A.isFlightPrompt(prompt)) {
+        if (!FLY.ok()) throw new Error("Open skyscanner.co.in (any page), then ask again. Flight search runs on Skyscanner.");
+        let intent = opts && opts.intent ? opts.intent : A.parseFlight(prompt);
+        if (!(opts && opts.intent)) {
+          progress("Understanding your request…", 0.3);
+          const ai = await Promise.race([chrome.runtime.sendMessage({ type: "ai:parse", prompt }).catch(() => null), new Promise((r) => setTimeout(() => r(null), 4000))]);
+          intent = mergeAI(intent, ai);
+        }
+        if (!(opts && opts.confirmed)) { renderPlan(prompt, intent); progress("Check the search, then press Search", 1); return; }
+        if (intent.explore) {
+          const x = await FLY.explore(intent, progress);
+          renderExplore(x);
+          progress(x.dests.length ? `${x.dests.length} destinations ranked` : "No destinations found", 1);
+          return;
+        }
+        const r = await FLY.run(intent, progress);
+        renderFlights(r);
+        progress(r.best.length ? `Cheapest of ${r.best.length} dates checked` : "No prices found for that search", 1);
+      } else {
+        const f = quick || A.parseShop(prompt);
+        store.set({ last: f });
+        const q = A.searchQuery(prompt);
+        if (q && f.all && !S.deep) {
+          const have = E.apply(fresh(), { ...f, minDisc: 0, maxDisc: 100, minPrice: "", maxPrice: "", onlyDiscounted: false }).length;
+          const box = have < 3 && searchBox();
+          if (box) {
+            progress(`Searching this site for "${q}"…`, 0.4);
+            S.pendingFilter = f; S.pendingAt = Date.now();
+            await chrome.runtime.sendMessage({ type: "pending:set", filter: f, prompt }).catch(() => {});
+            submitSearch(box, q);
+            return;
+          }
+        }
+        if (HM.ok() && !S.deep) { progress("Scanning the whole sale…", 0.1); S.deep = await HM.run(progress); }
+        else if (!S.deep) S.products = fresh();
+        const n = runFilter(f);
+        const top = E.apply(current(), f)[0];
+        if (top) progress(`${n} matches. Best: ${top.title.slice(0, 40)} at ${money(top.price, top.currency)}${top.discount ? `, ${top.discount}% off` : ""}`, 1);
+        else progress(`No matches in ${current().length} products. Try a wider range${S.deep ? "" : ", or Scan more from the popup"}.`, 1);
+      }
+    } catch (e) {
+      progress(e.message, 1);
+      const grid = root.querySelector(".grid");
+      grid.innerHTML = "";
+      if (e.needFrom) {
+        const f = document.createElement("form");
+        f.className = "confirm wide";
+        f.innerHTML = `<p>Which city or airport are you flying from?</p><input placeholder="e.g. Delhi, Noida, Mumbai" autocomplete="off"><div><button class="yes">Search</button></div>`;
+        f.onsubmit = (ev) => { ev.preventDefault(); const v = f.querySelector("input").value.trim(); if (v) ask(`${prompt} from ${v}`, opts && opts.intent ? { intent: { ...opts.intent, from: v }, confirmed: true } : undefined); };
+        grid.appendChild(f);
+        f.querySelector("input").focus();
+      }
+      if (e.verify) {
+        const a = document.createElement("a");
+        a.href = e.verify; a.target = "_blank"; a.rel = "noopener"; a.className = "verify";
+        a.textContent = "Verify you're human on Skyscanner";
+        grid.appendChild(a);
+      }
+    } finally { S.busy = false; }
+  }
+
+  function searchBox() {
+    const sel = 'input[type=search],input[name=q],input[name=query],input[name=search],input[name=keyword],input[name=k],input[name=searchTerm],input[placeholder*="search" i],input[aria-label*="search" i]';
+    return [...document.querySelectorAll(sel)].find((el) => !el.closest("#rackr-root") && el.getClientRects().length && !el.disabled);
+  }
+  function submitSearch(el, q) {
+    setValue(el, q);
+    ["keydown", "keypress", "keyup"].forEach((t) => el.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true })));
+    setTimeout(() => { if (el.form) { try { el.form.requestSubmit(); } catch {} } }, 300);
+  }
+  async function applyPending(f, prompt) {
+    showSheet();
+    if (prompt) root.querySelector(".ask input").value = prompt;
+    for (let i = 0; i < 8 && !current().length; i++) { await new Promise((r) => setTimeout(r, 700)); S.products = fresh(); }
+    S.products = fresh();
+    const n = runFilter(f);
+    const top = E.apply(current(), f)[0];
+    progress(top ? `${n} matches. Best: ${top.title.slice(0, 40)} at ${money(top.price, top.currency)}${top.discount ? `, ${top.discount}% off` : ""}` : `No matches in ${current().length} products here. Try a wider range or Scan more from the popup.`, 1);
+  }
+
+  let rec = null;
+  function listen() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    showSheet();
+    const mic = root.querySelector(".mic"), input = root.querySelector(".ask input");
+    if (!SR) { progress("Voice isn't supported in this browser. Type your request instead.", 1); return; }
+    if (rec) { rec.stop(); return; }
+    rec = new SR();
+    rec.lang = navigator.language && navigator.language.startsWith("en") ? navigator.language : "en-IN";
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    let final = "";
+    rec.onstart = () => { mic.classList.add("on"); progress("Listening… speak now", 0.5); input.value = ""; input.placeholder = "Listening…"; };
+    rec.onresult = (e) => { let txt = ""; for (const r of e.results) txt += r[0].transcript; input.value = txt; if (e.results[e.results.length - 1].isFinal) final = txt; };
+    rec.onerror = (e) => { progress(e.error === "not-allowed" ? "Microphone blocked. Allow mic for this site (address bar icon) and try again." : `Voice error: ${e.error}`, 1); };
+    rec.onend = () => { mic.classList.remove("on"); input.placeholder = "Ask, e.g. cheapest flight Delhi to Goa this year"; rec = null; if (final || input.value) ask(final || input.value); };
+    try { rec.start(); } catch { rec = null; }
+  }
+
+  // live fare: the background opens the date in an inactive tab (a normal page visit), reads the cheapest ticket, closes it
+  async function livePrice(url) {
+    const r = await chrome.runtime.sendMessage({ type: "live:price", url }).catch(() => null);
+    return r || { price: null };
+  }
+  const ago = (t) => { if (!t) return ""; const h = Math.round((Date.now() - t) / 3600000); return h < 1 ? "seen just now" : h < 48 ? `seen ${h}h ago` : `seen ${Math.round(h / 24)}d ago`; };
+
+  async function verifyTop(r, list, cur) {
+    const rows = [...list.querySelectorAll(".row")];
+    let bestLive = null, checked = 0;
+    for (let i = 0; i < rows.length && i < 6 && !S.stop; i++) {
+      // keep checking while a cached fare could still beat the best live one
+      if (i >= 3 && (bestLive == null || r.best[i].price >= bestLive)) break;
+      const d = r.best[i], row = rows[i], em = row.querySelector(".p em");
+      em.textContent = "Checking live…"; em.className = "";
+      const res = await livePrice(FLY.link(r, d));
+      if (!row.isConnected) return;
+      if (res.blocked) {
+        rows.slice(i, 6).forEach((x, j) => { const e = x.querySelector(".p em"); if (/Checking/.test(e.textContent)) e.textContent = `Approx, ${ago(r.best[i + j].seen)}`; });
+        progress("Skyscanner asked to verify you're human, so live checks stopped. Open a date to see its live fare.", 1);
+        break;
+      }
+      checked++;
+      if (res.price) {
+        d.live = res.price;
+        row.querySelector(".p").firstChild.nodeValue = cur(res.price);
+        em.textContent = res.price === d.price ? "Live price" : `Live (was ${cur(d.price)})`;
+        em.className = "top";
+        if (bestLive == null || res.price < bestLive) bestLive = res.price;
+      } else em.textContent = `Approx, ${ago(d.seen)}`;
+    }
+    if (bestLive == null) return;
+    // live-checked dates first, ordered by live fare
+    const liveRows = rows.map((row, i) => ({ row, d: r.best[i] })).filter((x) => x.d.live).sort((a, b) => a.d.live - b.d.live);
+    liveRows.reverse().forEach(({ row }) => list.prepend(row));
+    [...list.querySelectorAll(".row .n")].forEach((n, i) => (n.textContent = i + 1));
+    const top = liveRows[liveRows.length - 1].d;
+    progress(`Cheapest live fare: ${cur(top.live)} on ${top.date.toDateString()} (checked ${checked} dates live)`, 1);
+    const cur0 = H.list.find((e) => e.kind === "flights" && e.data === r);
+    if (cur0) cur0.txt = $(".status .txt").textContent;
+  }
+
+  function mergeAI(it, ai) {
+    if (!ai || typeof ai !== "object") return it;
+    const n = { ...it };
+    const str = (v) => (typeof v === "string" ? v.trim() : "");
+    if (!n.from && str(ai.from)) n.from = str(ai.from);
+    if (!n.to && str(ai.to) && !ai.anywhere) n.to = str(ai.to);
+    if (ai.anywhere || !n.to) n.explore = true;
+    if (n.scope === "both" && /^(domestic|intl)$/.test(ai.scope)) n.scope = ai.scope;
+    if (ai.visaFree) n.visaFree = true;
+    if (ai.roundTrip) n.roundTrip = true;
+    if (+ai.nights > 0 && n.stay === 7) n.stay = +ai.nights;
+    if (ai.directOnly) n.directOnly = true;
+    if (!n.maxPrice && +ai.maxPrice > 0) n.maxPrice = +ai.maxPrice;
+    if (!n.dates && /^\d{4}-\d{2}-\d{2}$/.test(ai.dateFrom || "")) {
+      const a = new Date(ai.dateFrom + "T00:00:00"), b = new Date((ai.dateTo || ai.dateFrom) + "T00:00:00");
+      if (a >= new Date(new Date().toDateString())) { const list = []; for (let d = new Date(a); d <= b && list.length < 62; d.setDate(d.getDate() + 1)) list.push(d.toDateString()); n.dates = list; n.months = [...new Set(list.map((x) => { const d = new Date(x); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }))]; }
+    }
+    if (!n.dates && Array.isArray(ai.months) && ai.months.length && ai.months.every((m) => /^\d{4}-\d{2}$/.test(m)) && n.months.length === 12) { n.months = ai.months.slice(0, 12); n.monthSet = true; }
+    return n;
+  }
+
+  // the "search plan": what Rackr understood, editable, before it runs
+  function renderPlan(prompt, it) {
+    const grid = $(".grid");
+    grid.innerHTML = "";
+    $(".sub").textContent = "Flight search";
+    const iso = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+    const f = document.createElement("form");
+    f.className = "plan";
+    const d0 = it.dates ? iso(it.dates[0]) : "", d1 = it.dates ? iso(it.dates[it.dates.length - 1]) : "";
+    f.innerHTML = `
+      <div class="two"><label><span>From</span><input name="from" placeholder="City, airport or region" required></label>
+      <label><span>To</span><input name="to" placeholder="City, airport, region, or leave empty for anywhere"></label></div>
+      <label class="sc"><span>If anywhere</span><select name="scope"><option value="both">In India and international</option><option value="domestic">Only within India</option><option value="intl">Only international</option></select></label>
+      <div class="seg2" role="radiogroup"><label><input type="radio" name="when" value="flex"> Flexible</label><label><input type="radio" name="when" value="month"> Month</label><label><input type="radio" name="when" value="days"> Days</label><label><input type="radio" name="when" value="range"> Range</label></div>
+      <label class="mo"><span>Month</span><input type="month" name="month"></label>
+      <div class="dy"><span class="lab">Fly on any of these days (Rackr picks the cheapest)</span><div class="chips2"></div><div class="addd"><input type="date" name="dadd" aria-label="Add a departure day"><button type="button" class="addb">Add day</button></div></div>
+      <div class="two dr"><label><span>Earliest departure</span><input type="date" name="d0"></label><label><span>Latest departure</span><input type="date" name="d1"></label></div>
+      <div class="two"><label><span>Trip</span><select name="trip"><option value="one">One-way</option><option value="rt">Round trip</option></select></label>
+      <label class="nt"><span>Nights away</span><input type="number" name="stay" min="1" max="30"></label></div>
+      <label class="chk"><input type="checkbox" name="direct"> Direct flights only</label>
+      <label class="chk vz"><input type="checkbox" name="visa"> Only countries with no prior visa (Indian passport)</label>
+      <p class="hint">Regions work too: North India (every airport incl. Noida and Hindon), South, West, East India, Delhi NCR, UP, Punjab, Rajasthan.</p>
+      <button class="search">Search</button>`;
+    const el = f.elements;
+    el.from.value = it.from || ""; el.to.value = it.explore ? "" : it.to || ""; el.scope.value = it.scope || "both";
+    // specific days -> chips; a long consecutive run -> range
+    let days = (it.dates || []).map(iso);
+    const consecutive = days.length > 2 && days.every((d, i) => i === 0 || (new Date(d) - new Date(days[i - 1])) === 86400000);
+    el.when.value = it.dates ? (consecutive ? "range" : "days") : it.monthSet ? "month" : "flex"; el.d0.value = d0; el.d1.value = d1;
+    const drawChips = () => {
+      const box = f.querySelector(".chips2");
+      box.innerHTML = days.length ? "" : '<span class="none">No days yet, add one below</span>';
+      days.sort().forEach((d) => {
+        const c = document.createElement("span"); c.className = "dchip";
+        c.textContent = new Date(d + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+        const x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", "Remove " + c.textContent);
+        x.onclick = () => { days = days.filter((v) => v !== d); drawChips(); };
+        c.appendChild(x); box.appendChild(c);
+      });
+    };
+    drawChips();
+    f.querySelector(".addb").onclick = () => { const v = el.dadd.value; if (v && !days.includes(v)) { days.push(v); drawChips(); } el.dadd.value = ""; };
+    el.month.value = it.monthSet ? it.months[0] : ""; el.visa.checked = !!it.visaFree;
+    el.trip.value = it.roundTrip ? "rt" : "one"; el.stay.value = it.stay || 7; el.direct.checked = !!it.directOnly;
+    const today = iso(new Date()); el.d0.min = today; el.d1.min = today; el.dadd.min = today;
+    const sync = () => {
+      f.querySelector(".dr").style.display = el.when.value === "range" ? "" : "none";
+      f.querySelector(".dy").style.display = el.when.value === "days" ? "" : "none";
+      f.querySelector(".mo").style.display = el.when.value === "month" ? "" : "none";
+      f.querySelector(".vz").style.display = el.to.value.trim() ? "none" : "";
+      f.querySelector(".nt").style.visibility = el.trip.value === "rt" ? "visible" : "hidden";
+      f.querySelector(".sc").style.display = el.to.value.trim() ? "none" : "";
+    };
+    f.oninput = sync; sync();
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      const n = { ...it };
+      n.from = el.from.value.trim(); n.to = el.to.value.trim(); n.explore = !n.to; n.scope = el.scope.value;
+      n.roundTrip = el.trip.value === "rt"; n.stay = Math.max(1, +el.stay.value || 7); n.directOnly = el.direct.checked; n.visaFree = el.visa.checked;
+      if (!n.from) { el.from.focus(); return; }
+      if (el.when.value === "days" && days.length) {
+        const list = days.slice().sort().map((d) => new Date(d + "T00:00:00").toDateString());
+        n.dates = list;
+        n.months = [...new Set(days.map((d) => d.slice(0, 7)))];
+      } else if (el.when.value === "range" && el.d0.value) {
+        const a = new Date(el.d0.value + "T00:00:00"), b = new Date((el.d1.value || el.d0.value) + "T00:00:00");
+        const list = []; for (let d = new Date(a); d <= b && list.length < 62; d.setDate(d.getDate() + 1)) list.push(d.toDateString());
+        n.dates = list;
+        n.months = [...new Set(list.map((x) => { const d = new Date(x); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }))];
+      } else if (el.when.value === "month" && el.month.value) {
+        delete n.dates; n.months = [el.month.value]; n.monthSet = true;
+      } else {
+        delete n.dates; n.monthSet = false;
+        n.months = globalThis.RackrAsk.parseFlight("x to y").months;
+      }
+      ask(prompt, { intent: n, confirmed: true });
+    };
+    grid.appendChild(f);
+    (el.from.value ? f.querySelector(".search") : el.from).focus();
+    rememberLater("plan", { prompt, intent: it });
+  }
+
+  function renderExplore(x) {
+    const cur = (n) => Number(n).toLocaleString(undefined, { style: "currency", currency: x.currency, maximumFractionDigits: 0 });
+    const scopeLabel = x.intent.scope === "intl" ? "outside " + x.homeName : x.intent.scope === "domestic" ? "within " + x.homeName : "anywhere";
+    $(".sub").textContent = `Cheapest ${x.intent.roundTrip ? "round trips" : "flights"} from ${x.origin.name}${x.origin.multi ? ` (${x.origin.count} airports)` : ""}, ${scopeLabel}${x.intent.visaFree ? ", no prior visa" : ""}${x.month ? `, ${monthName(x.month)}` : ""}`;
+    const grid = $(".grid");
+    grid.innerHTML = "";
+    const wrap = document.createElement("div");
+    wrap.className = "fl";
+    const findDates = (d) => { const it = { ...x.intent, from: d.origin.name, to: d.city, explore: false }; ask(`flights from ${d.origin.name} to ${d.city}`, { intent: it, confirmed: true }); };
+    const meta = (d) => [d.countryOnly ? "" : d.country, d.direct ? "Direct" : "1+ stops", d.visa || ""].filter(Boolean).join(" · ");
+    const best = x.dests[0];
+    if (best) {
+      const card = document.createElement("div");
+      card.className = "pick";
+      card.innerHTML = `<span class="lbl">Best pick</span><div class="pk"><div><b></b><span></span></div><strong></strong></div><button class="go2">Find cheapest dates</button>`;
+      card.querySelector("b").textContent = `${best.origin.name} → ${best.city}`;
+      card.querySelector(".pk span").textContent = meta(best);
+      card.querySelector("strong").textContent = cur(best.price);
+      card.querySelector(".go2").onclick = () => findDates(best);
+      wrap.appendChild(card);
+    }
+    const section = (title, items) => {
+      if (!items.length) return;
+      const h = document.createElement("div"); h.className = "sec";
+      h.textContent = `${title} · ${items.length}`;
+      wrap.appendChild(h);
+      const list = document.createElement("div"); list.className = "rows";
+      items.slice(0, 40).forEach((d) => {
+        const a = document.createElement("a");
+        a.className = "row dest"; a.href = "#";
+        a.innerHTML = `<div><b></b><span></span></div><div class="p"><em></em></div>`;
+        a.querySelector("b").textContent = x.origin.multi ? `${d.origin.name} → ${d.city}` : d.city;
+        a.querySelector("div span").textContent = meta(d);
+        a.querySelector(".p").prepend(cur(d.price));
+        a.querySelector("em").textContent = "Dates →";
+        a.onclick = (e) => { e.preventDefault(); findDates(d); };
+        list.appendChild(a);
+      });
+      wrap.appendChild(list);
+    };
+    const dom = x.dests.filter((d) => d.home), intl = x.dests.filter((d) => !d.home);
+    if (x.intent.scope !== "intl") section(`In ${x.homeName}`, dom);
+    if (x.intent.scope !== "domestic") section("International", intl);
+    const note = document.createElement("p"); note.className = "hint";
+    note.textContent = `Starting prices from Skyscanner's Everywhere view (recent fares).${x.intent.visaFree ? " Visa labels are for Indian passports (Henley data, Jul 2026): always confirm entry rules before booking." : ""} Pick a destination to get its cheapest dates, checked live.`;
+    wrap.appendChild(note);
+    grid.appendChild(wrap);
+    gsap.from(wrap.querySelectorAll(".pick, .row"), { opacity: 0, y: 8, stagger: { amount: 0.3 }, duration: 0.3, ease: "power2.out" });
+    rememberLater("explore", x);
+  }
+
+  function renderFlights(r) {
+    const cur = (n) => Number(n).toLocaleString(undefined, { style: "currency", currency: r.currency, maximumFractionDigits: 0 });
+    const fmtD = (x) => new Date(x).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    let span = r.intent.dates ? (r.intent.dates.length <= 4 ? "departing " + r.intent.dates.map(fmtD).join(" or ") : `departing ${fmtD(r.intent.dates[0])} to ${fmtD(r.intent.dates[r.intent.dates.length - 1])}`) : r.months.length > 1 ? `${monthName(r.months[0].m)} to ${monthName(r.months[r.months.length - 1].m)}` : monthName(r.months[0].m);
+    if (r.intent.capped) span += " (next few months, many airports)";
+    $(".sub").textContent = `Cheapest ${r.intent.roundTrip ? `round trips (about ${r.intent.stay} nights)` : "one-way fares"}, ${span}${r.intent.directOnly ? ", direct only" : ""}${r.intent.weekends ? ", weekends" : ""}`;
+    const grid = $(".grid");
+    grid.innerHTML = "";
+    const wrap = document.createElement("div");
+    wrap.className = "fl";
+    const head = document.createElement("div");
+    head.className = "route";
+    head.textContent = `${r.from.name} → ${r.to.name} `;
+    const sm = document.createElement("small");
+    sm.textContent = r.best[0] ? `from ${cur(r.best[0].price)}` : "";
+    head.appendChild(sm);
+    wrap.appendChild(head);
+    if (r.months.length > 1 && !r.intent.dates) {
+      const priced = r.months.filter((x) => x.min != null);
+      const hi = Math.max(1, ...priced.map((x) => x.min)), lo = Math.min(...priced.map((x) => x.min));
+      const bars = document.createElement("div");
+      bars.className = "months";
+      bars.style.gridTemplateColumns = `repeat(${r.months.length},1fr)`;
+      for (const x of r.months) {
+        const d = document.createElement("div");
+        if (x.min === lo) d.className = "best";
+        d.title = x.min ? `${monthName(x.m)}: ${cur(x.min)}` : `${monthName(x.m)}: no data`;
+        const bar = document.createElement("i");
+        bar.style.height = x.min ? `${hi === lo ? 60 : 18 + ((x.min - lo) / (hi - lo)) * 82}%` : "3px";
+        const lab = document.createElement("span");
+        lab.textContent = new Date(`${x.m}-01T00:00:00`).toLocaleString(undefined, { month: "short" });
+        d.append(bar, lab);
+        bars.appendChild(d);
+      }
+      wrap.appendChild(bars);
+    }
+    if (!r.best.length) {
+      const p = document.createElement("p"); p.className = "hint"; p.textContent = "No fares in that range. Try more months, drop 'direct', or raise the price cap.";
+      wrap.appendChild(p);
+    } else {
+      const list = document.createElement("div");
+      list.className = "rows";
+      const base = r.best[0].price;
+      const order = r.verified ? [...r.best.filter((d) => d.live).sort((a, b) => a.live - b.live), ...r.best.filter((d) => !d.live)] : r.best;
+      order.slice(0, r.intent.top || 15).forEach((d, i) => {
+        const a = document.createElement("a");
+        a.className = "row"; a.href = FLY.link(r, d); a.target = "_blank"; a.rel = "noopener";
+        a.innerHTML = `<span class="n"></span><div><b></b><span></span></div><div class="p"><em></em></div>`;
+        a.querySelector(".n").textContent = i + 1;
+        const fmt = (x) => x.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+        a.querySelector("b").textContent = d.ret ? `${fmt(d.date)} → ${fmt(d.ret)}` : d.date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+        const nights = d.ret ? Math.round((d.ret - d.date) / 86400000) : 0;
+        a.querySelector("div span").textContent = [d.route ? `${d.route.from.name} → ${d.route.to.name}` : "", String(d.airline).split(" / ").map((x) => AIRLINES[x] || x).join(" / "), d.direct ? "Direct" : "1+ stops", nights ? `${nights} nights` : ""].filter(Boolean).join(" · ");
+        const p = a.querySelector(".p");
+        p.prepend(cur(d.price));
+        const em = p.querySelector("em");
+        if (d.live) { p.firstChild.nodeValue = cur(d.live); em.textContent = d.live === d.price ? "Live price" : `Live (was ${cur(d.price)})`; em.className = "top"; }
+        else em.textContent = i < 3 && !r.verified ? "Checking live…" : `Approx, ${ago(d.seen)}`;
+        list.appendChild(a);
+      });
+      wrap.appendChild(list);
+      const note = document.createElement("p");
+      note.className = "hint";
+      note.textContent = "Dates marked Live were just checked on Skyscanner. Approx prices are recent cached fares and can move; tap a date for its live price.";
+      wrap.appendChild(note);
+    }
+    grid.appendChild(wrap);
+    gsap.from(grid.querySelectorAll(".row, .months div"), { opacity: 0, y: 8, stagger: { amount: 0.35 }, duration: 0.35, ease: "power2.out" });
+    const list = wrap.querySelector(".rows");
+    const restoring = H.restoring;
+    rememberLater("flights", r);
+    if (list && !restoring && !r.verified) { r.verified = true; verifyTop(r, list, cur); }
+  }
+
+  // ---------------- apply to the page ----------------
+  const style = document.createElement("style");
+  style.textContent = `[data-rackr-hide]{display:none!important}[data-rackr-dim]{opacity:.12!important;filter:grayscale(1)!important;transition:opacity .2s}[data-rackr-best]{outline:2px solid #1d1d1f!important;outline-offset:2px;border-radius:8px}`;
+  document.documentElement.appendChild(style);
+
+  function clearPage() {
+    document.querySelectorAll("[data-rackr-hide],[data-rackr-best],[data-rackr-dim]").forEach((e) => { e.removeAttribute("data-rackr-hide"); e.removeAttribute("data-rackr-best"); e.removeAttribute("data-rackr-dim"); });
+    document.querySelectorAll("[data-rackr-order]").forEach((e) => { e.style.order = ""; e.removeAttribute("data-rackr-order"); });
+  }
+
+  function applyToPage(rows, f) {
+    clearPage();
+    if (!f.hideOthers) return;
+    const keep = new Set(rows.map((r) => r.el).filter(Boolean));
+    S.products.forEach((p) => {
+      if (!p.el || keep.has(p.el) || !p.el.isConnected) return;
+      const pos = getComputedStyle(p.el).position;
+      p.el.setAttribute(pos === "absolute" || pos === "fixed" ? "data-rackr-dim" : "data-rackr-hide", "");
+    });
+    rows.forEach((r, i) => {
+      if (!r.el || !r.el.isConnected || !r.el.parentElement) return;
+      const d = getComputedStyle(r.el.parentElement).display;
+      if (/flex|grid/.test(d)) { r.el.style.order = i; r.el.setAttribute("data-rackr-order", ""); }
+      if (i < 3 && f.sort === "disc") r.el.setAttribute("data-rackr-best", "");
+    });
+  }
+
+  // ---------------- results panel ----------------
+  const host = document.createElement("div");
+  host.id = "rackr-root";
+  const root = host.attachShadow({ mode: "open" });
+  root.innerHTML = `<style>${CSS}</style>
+    <aside class="sheet" hidden role="dialog" aria-label="Rackr results">
+      <header><div><h1>Rackr</h1><p class="sub"></p></div><div class="nav"><button class="icon back" aria-label="Back" title="Back" disabled>${LEFT}</button><button class="icon fwd" aria-label="Forward" title="Forward" disabled>${RIGHT}</button><button class="icon close" aria-label="Close">${X}</button></div></header>
+      <form class="ask"><button type="button" class="mic" aria-label="Speak">${MIC}</button><input name="q" autocomplete="off" placeholder="Ask, e.g. cheapest flight Delhi to Goa this year"><button class="go" aria-label="Search">${ARROW}</button></form>
+      <div class="status"><span class="txt"></span><i class="bar"><em></em></i><button class="stop" hidden>Stop</button></div>
+      <div class="agent"></div>
+      <div class="grid"></div>
+    </aside>`;
+  document.documentElement.appendChild(host);
+  const $ = (s) => root.querySelector(s);
+  const sheet = $(".sheet");
+  $(".close").onclick = () => gsap.to(sheet, { xPercent: 100, duration: 0.4, ease: "power3.in", onComplete: () => (sheet.hidden = true) });
+  $(".stop").onclick = () => (S.stop = true);
+  $(".ask").onsubmit = (e) => { e.preventDefault(); ask($(".ask input").value); };
+  // ---- history: every result screen is a step you can go back/forward to (no re-running)
+  const H = { list: [], i: -1, restoring: false };
+  function remember(kind, data) {
+    if (H.restoring) return;
+    const entry = { kind, data, prompt: $(".ask input").value, sub: $(".sub").textContent, txt: $(".status .txt").textContent };
+    H.list = H.list.slice(0, H.i + 1);
+    H.list.push(entry);
+    if (H.list.length > 30) H.list.shift();
+    H.i = H.list.length - 1;
+    navState();
+  }
+  const rememberLater = (kind, data) => { if (H.restoring) return; setTimeout(() => remember(kind, data), 0); };
+  function navState() { $(".back").disabled = H.i <= 0; $(".fwd").disabled = H.i >= H.list.length - 1; }
+  function restore(i) {
+    const e = H.list[i];
+    if (!e) return;
+    H.i = i; H.restoring = true; S.stop = true;
+    try {
+      $(".ask input").value = e.prompt;
+      $(".agent").innerHTML = "";
+      if (e.kind === "explore") renderExplore(e.data);
+      else if (e.kind === "flights") renderFlights(e.data);
+      else if (e.kind === "plan") renderPlan(e.data.prompt, e.data.intent);
+      else if (e.kind === "shop") { S.products = e.data.products; S.deep = e.data.deep; render(E.apply(current(), e.data.f)); }
+      else if (e.kind === "answer") { $(".grid").innerHTML = ""; agentUI(e.data); }
+      $(".sub").textContent = e.sub;
+      progress(e.txt, 1);
+    } finally { H.restoring = false; S.stop = false; }
+    navState();
+    $(".grid").scrollTop = 0;
+  }
+  $(".back").onclick = () => restore(H.i - 1);
+  $(".fwd").onclick = () => restore(H.i + 1);
+  root.addEventListener("keydown", (e) => { if (e.altKey && e.key === "ArrowLeft") restore(H.i - 1); if (e.altKey && e.key === "ArrowRight") restore(H.i + 1); });
+  $(".mic").onclick = () => { if (!isAlive()) { progress("Rackr was updated. Click the Rackr icon once (or reload this page).", 1); return; } listen(); };
+
+  function showSheet() {
+    if (!sheet.hidden) return;
+    sheet.hidden = false;
+    gsap.fromTo(sheet, { xPercent: 100 }, { xPercent: 0, duration: 0.55, ease: "expo.out" });
+  }
+  function progress(txt, frac) {
+    $(".status .txt").textContent = txt;
+    $(".status em").style.width = `${Math.round((frac || 0) * 100)}%`;
+    $(".bar").style.opacity = frac >= 1 ? 0 : 1;
+    $(".stop").hidden = frac >= 1;
+  }
+  const money = (n, c) => (n == null ? "" : `${c || S.currency || ""}${Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 })}`);
+
+  function render(rows) {
+    const src = S.deep ? "every page of this sale" : S.loaded ? "this page (after loading more)" : "this page";
+    $(".sub").textContent = `${rows.length.toLocaleString()} matches from ${(S.deep || S.products).length.toLocaleString()} products on ${src}`;
+    const grid = $(".grid");
+    grid.innerHTML = "";
+    if (!rows.length) { grid.innerHTML = `<p class="empty">Nothing in that range. Widen the discount or price.</p>`; return; }
+    const frag = document.createDocumentFragment();
+    for (const p of rows.slice(0, 300)) {
+      const a = document.createElement("a");
+      a.className = "card"; a.href = p.url || "#"; a.target = "_blank"; a.rel = "noopener";
+      a.innerHTML = `<div class="ph"><img loading="lazy" alt=""><b class="off"></b></div><div class="t"></div><div class="pr"><span></span><s></s></div><div class="sv"></div>`;
+      const src = p.img || (p.el ? imgOf(p.el).src : "");
+      const im = a.querySelector("img");
+      if (src) im.src = src; else im.remove();
+      im.onerror = () => im.remove();
+      const off = a.querySelector(".off");
+      off.textContent = p.discount ? `-${p.discount}%` : ""; off.hidden = !p.discount;
+      a.querySelector(".t").textContent = p.title || "Product";
+      a.querySelector(".pr span").textContent = money(p.price, p.currency);
+      a.querySelector(".pr s").textContent = p.original ? money(p.original, p.currency) : "";
+      a.querySelector(".sv").textContent = p.original ? `Save ${money(p.original - p.price, p.currency)}` : "";
+      if (p.el && p.el.isConnected && !S.deep) a.onclick = (e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); p.el.scrollIntoView({ behavior: "smooth", block: "center" }); gsap.fromTo(p.el, { scale: 0.97 }, { scale: 1, duration: 0.5, ease: "back.out(3)" }); } };
+      frag.appendChild(a);
+    }
+    grid.appendChild(frag);
+    if (rows.length > 300) { const m = document.createElement("p"); m.className = "empty"; m.textContent = `Showing top 300 of ${rows.length}.`; grid.appendChild(m); }
+    gsap.from(grid.querySelectorAll(".card"), { opacity: 0, y: 10, stagger: { amount: 0.3 }, duration: 0.35, ease: "power2.out" });
+  }
+
+  function current() { return S.deep || S.products; }
+  // re-read the page but keep products found earlier by auto-scroll
+  function fresh() {
+    const now = extract();
+    if (!S.loaded) return now;
+    const m = new Map(S.products.map((p) => [p.id, p]));
+    for (const p of now) m.set(p.id, p);
+    return [...m.values()];
+  }
+  function runFilter(f) {
+    S.filter = f;
+    const rows = E.apply(current(), f);
+    rememberLater("shop", { f, products: S.deep ? S.products : current(), deep: S.deep });
+    if (!S.deep) applyToPage(rows, f); else clearPage();
+    showSheet();
+    render(rows);
+    progress(`${E.stats(current()).discounted} on sale, best deal ${E.stats(current()).maxDiscount}% off`, 1);
+    return rows.length;
+  }
+
+  // ---------------- agent: page snapshot + actions ----------------
+  const RISKY = /\b(buy|pay|payment|place order|checkout|check out|confirm|book now|book|reserve|submit|delete|remove|send|purchase|proceed to pay|subscribe|transfer|donate|sign out|log ?out)\b/i;
+  const SECRET = (el) => el && (el.type === "password" || /cc-|card|cvv|cvc|otp|one-time/i.test((el.autocomplete || "") + " " + (el.name || "") + " " + (el.id || "")));
+  let elMap = new Map();
+  const labelOf = (el) => {
+    let t = el.getAttribute("aria-label") || el.innerText || el.value || el.placeholder || el.title || el.getAttribute("alt") || "";
+    if (!t.trim()) t = el.querySelector("img[alt]")?.alt || el.querySelector("[aria-label]")?.getAttribute("aria-label") || "";
+    if (!t.trim() && el.tagName === "A") {
+      // image-only product link: borrow the card's title
+      const card = el.closest("li,article,[class*=card i],[class*=product i],[class*=item i]");
+      t = card?.querySelector("h1,h2,h3,h4,[class*=title i],[class*=name i]")?.textContent || "";
+    }
+    if (!t.trim()) t = el.name || "";
+    return t.replace(/\s+/g, " ").trim().slice(0, 90);
+  };
+
+  // fares visible on any travel site: date strip ("Fri, Jan 22  ₹ 9,103") and result cards (airline, times, price)
+  function readFares() {
+    const t = (document.body.innerText || "").replace(/\u00a0/g, " ");
+    const W = "(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*";
+    const M = "(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*";
+    const P = "(?:₹|Rs\\.?|INR|\\$|£|€|AED)\\s?([\\d,]+)";
+    const cal = [];
+    const re = new RegExp(`${W},?\\s+(?:${M}\\s+(\\d{1,2})|(\\d{1,2})\\s+${M})\\s*\\n?\\s*${P}`, "g");
+    for (const m of t.matchAll(re)) cal.push(`${m[1]} ${m[2] || m[5]} ${m[3] || m[4]}: ${m[0].match(/(?:₹|Rs\.?|INR|\$|£|€|AED)\s?[\d,]+/)[0]}`);
+    const cards = [];
+    const lines = t.split("\n").map((x) => x.trim()).filter(Boolean);
+    for (let i = 0; i < lines.length && cards.length < 8; i++) {
+      if (!/^\d{1,2}:\d{2}$/.test(lines[i])) continue;
+      const win = lines.slice(Math.max(0, i - 3), i + 12).join(" | ");
+      const price = win.match(/(?:₹|Rs\.?|INR|\$|£|€|AED)\s?[\d,]{3,}/);
+      if (price) { cards.push(win.slice(0, 220)); i += 8; }
+    }
+    return { cal: [...new Set(cal)].slice(0, 14), cards };
+  }
+
+  function snapshot() {
+    elMap = new Map();
+    const lines = [];
+    const sel = 'a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=link],[role=tab],[role=checkbox],[role=radio],[role=option],[role=menuitem],[role=combobox],[role=switch],[contenteditable=true],summary,[onclick]';
+    let n = 0;
+    for (const el of document.querySelectorAll(sel)) {
+      if (el.closest("#rackr-root")) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2 || r.bottom < -50 || r.top > innerHeight * 2) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === "hidden" || cs.display === "none" || cs.opacity === "0") continue;
+      const tag = el.tagName.toLowerCase();
+      const label = labelOf(el);
+      const field = /^(input|select|textarea)$/.test(tag) || el.isContentEditable;
+      if (!label && !field) continue;
+      const id = ++n;
+      elMap.set(id, el);
+      const role = el.getAttribute("role") || (tag === "a" ? "link" : tag === "input" ? `input:${el.type || "text"}` : tag);
+      let extra = "";
+      if (tag === "select") extra = ` options=[${[...el.options].slice(0, 12).map((o) => o.text.trim()).join(" | ")}] selected="${el.selectedOptions[0]?.text || ""}"`;
+      if (el.type === "checkbox" || el.type === "radio" || el.getAttribute("aria-checked")) extra += ` checked=${el.checked ?? el.getAttribute("aria-checked")}`;
+      if (field && el.value && tag !== "select") extra += ` value="${String(el.value).slice(0, 40)}"`;
+      if (field && el.placeholder) extra += ` placeholder="${el.placeholder.slice(0, 40)}"`;
+      if (tag === "a") { try { const u = new URL(el.href); extra += ` href=${u.origin === location.origin ? u.pathname + u.search : u.href}`.slice(0, 110); } catch {} }
+      lines.push(`[${id}] ${role} "${label}"${extra}${r.top > innerHeight ? " (below)" : ""}`);
+      if (n >= 200) break;
+    }
+    S.products = S.deep ? S.products : fresh();
+    const prods = current().slice(0, 25).map((p) => `- ${p.title.slice(0, 70)} | ${money(p.price, p.currency)}${p.original ? ` was ${money(p.original, p.currency)}` : ""}${p.discount ? ` -${p.discount}%` : ""} | ${p.url ? p.url.slice(0, 120) : ""}`).join("\n");
+    const main = document.querySelector("main,[role=main],#main,#content") || document.body;
+    S.textAll = (main.innerText || "").replace(/\n{3,}/g, "\n\n");
+    S.textAt = 0;
+    const skills = [
+      FLY.ok() ? "SKILLS HERE: flight_cheapest works on this site." : "",
+      HM.ok() ? "SKILLS HERE: scan_all_products loads every page of this H&M listing in seconds." : "",
+      current().length ? "SKILLS HERE: filter_products and scan_all_products work on this page." : "",
+    ].filter(Boolean).join("\n");
+    return {
+      url: location.href, title: document.title, elements: lines.join("\n"),
+      products: prods, productCount: current().length, skills,
+      scroll: `${Math.round(scrollY)} of ${Math.max(0, document.documentElement.scrollHeight - innerHeight)}`,
+      text: S.textAll.slice(0, 2200),
+      fares: readFares(),
+    };
+  }
+
+  function setValue(el, text) {
+    el.focus();
+    if (el.isContentEditable) { document.execCommand("selectAll", false); document.execCommand("insertText", false, text); return; }
+    const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+    setter ? setter.call(el, text) : (el.value = text);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function confirmStep(text) {
+    return new Promise((resolve) => {
+      showSheet();
+      const box = $(".agent");
+      const c = document.createElement("div");
+      c.className = "confirm";
+      c.innerHTML = `<p></p><div><button class="no">Skip</button><button class="yes">Allow</button></div>`;
+      c.querySelector("p").textContent = text;
+      c.querySelector(".yes").onclick = () => { c.remove(); resolve(true); };
+      c.querySelector(".no").onclick = () => { c.remove(); resolve(false); };
+      box.appendChild(c);
+      c.scrollIntoView({ block: "nearest" });
+    });
+  }
+
+  async function act(a) {
+    const el = a.id != null ? elMap.get(+a.id) : null;
+    const need = (x) => { if (!x || !x.isConnected) throw new Error(`element ${a.id} not found, use ids from the latest snapshot`); return x; };
+    switch (a.action) {
+      case "click": {
+        need(el);
+        const label = labelOf(el);
+        if (RISKY.test(label) && !(await confirmStep(`Rackr wants to click "${label}". Allow?`))) return "user declined this click; do not retry it";
+        el.scrollIntoView({ block: "center" });
+        ["pointerdown", "mousedown", "pointerup", "mouseup"].forEach((t) => el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window })));
+        el.click();
+        return `clicked "${label}"`;
+      }
+      case "type": {
+        need(el);
+        if (SECRET(el)) return "refused: that field needs a password, OTP or card detail. Tell the user to fill it themselves";
+        el.scrollIntoView({ block: "center" });
+        setValue(el, String(a.text ?? ""));
+        if (a.enter) {
+          ["keydown", "keypress", "keyup"].forEach((t) => el.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true })));
+          if (el.form) { try { el.form.requestSubmit(); } catch { el.form.submit?.(); } }
+        }
+        return `typed "${String(a.text).slice(0, 40)}"${a.enter ? " and pressed Enter" : ""}`;
+      }
+      case "select": {
+        need(el);
+        if (el.tagName !== "SELECT") { el.click(); return "opened the control; pick the option by clicking it next"; }
+        const want = String(a.value).toLowerCase();
+        const opt = [...el.options].find((o) => o.text.trim().toLowerCase() === want) || [...el.options].find((o) => o.text.toLowerCase().includes(want) || o.value.toLowerCase() === want);
+        if (!opt) return `no option like "${a.value}"`;
+        el.value = opt.value;
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        return `selected "${opt.text.trim()}"`;
+      }
+      case "scroll":
+        window.scrollBy({ top: (a.direction === "up" ? -1 : 1) * innerHeight * 0.85, behavior: "instant" });
+        return `scrolled ${a.direction || "down"}`;
+      case "read_more": {
+        S.textAt = (S.textAt || 0) + 2200;
+        const chunk = (S.textAll || "").slice(S.textAt, S.textAt + 2200);
+        return chunk ? `TEXT: ${chunk}` : "no more text";
+      }
+      case "filter_products": {
+        if (!S.deep) S.products = fresh();
+        const f = { minDisc: 0, maxDisc: 100, minPrice: "", maxPrice: "", sort: "disc", include: "", exclude: "", onlyDiscounted: false, hideOthers: true, ...a };
+        const n = runFilter(f);
+        const top = E.apply(current(), f).slice(0, 10).map((p, i) => `${i + 1}. ${p.title.slice(0, 60)} | ${money(p.price, p.currency)}${p.original ? ` was ${money(p.original, p.currency)}` : ""}${p.discount ? ` -${p.discount}%` : ""} | ${p.url || ""}`).join("\n");
+        return `${n} of ${current().length} products match, shown to the user, in this order:\n${top}\nYou now have what you need: use these results (finish with done if this answers the goal).`;
+      }
+      case "scan_all_products": {
+        S.stop = false; S.busy = true;
+        try {
+          if (HM.ok()) S.deep = await HM.run(progress);
+          else { S.products = await loadMore(progress); S.loaded = true; }
+        } finally { S.busy = false; }
+        const st = E.stats(current());
+        return `loaded ${st.count} products, ${st.discounted} on sale, best ${st.maxDiscount}% off`;
+      }
+      case "flight_cheapest": {
+        if (!FLY.ok()) return "flight_cheapest only works on skyscanner; navigate to https://www.skyscanner.co.in first";
+        const A = globalThis.RackrAsk;
+        const base = A.parseFlight(`flights from ${a.from} to ${a.to}`);
+        const pick = (...k) => k.map((x) => a[x]).find((v) => typeof v === "string" && v.trim());
+        const fromC = pick("from", "origin", "source", "departure", "from_city", "fromCity", "origin_city");
+        const toC = pick("to", "destination", "dest", "arrival", "to_city", "toCity", "destination_city");
+        if (!fromC || !toC) return "flight_cheapest needs both cities: {\"from\":\"Delhi\",\"to\":\"Dubai\"}";
+        const valid = Array.isArray(a.months) ? a.months.filter((m) => /^\d{4}-\d{2}$/.test(m) && new Date(`${m}-28T00:00:00`) >= new Date()) : [];
+        const intent = { ...base, from: fromC, to: toC, directOnly: !!a.directOnly, weekends: !!a.weekends, maxPrice: a.maxPrice || null, roundTrip: !!(a.roundTrip || a.return || a.round_trip), stay: +a.stay || +a.nights || 7, months: valid.length ? valid : base.months };
+        const r = await FLY.run(intent, progress);
+        renderFlights(r);
+        return r.best.length ? `cheapest ${r.from.name} to ${r.to.name}${intent.roundTrip ? " round trip" : ""}: ` + r.best.slice(0, 6).map((d) => `${d.date.toDateString()}${d.ret ? " to " + d.ret.toDateString() : ""} ${r.currency} ${d.price}${d.direct ? " direct" : ""}`).join("; ") + ". Results are shown to the user with live checks. Finish with done now." : "no fares found";
+      }
+      default:
+        return `unknown action ${a.action}`;
+    }
+  }
+
+  // ---------------- agent: panel ----------------
+  function agentUI(m) {
+    showSheet();
+    const box = $(".agent");
+    if (m.kind === "start" || m.kind === "restore") {
+      $(".ask input").value = m.goal || $(".ask input").value;
+      if (m.kind === "start") $(".grid").innerHTML = "";
+    }
+    if (["start", "restore", "think"].includes(m.kind)) {
+      box.querySelector(".log")?.remove();
+      const log = document.createElement("ol");
+      log.className = "log";
+      for (const s of (m.steps || []).filter((x) => x.kind === "think")) {
+        const li = document.createElement("li"); li.textContent = s.text; log.appendChild(li);
+      }
+      box.prepend(log);
+      log.lastElementChild?.classList.add("now");
+      progress(m.kind === "think" ? "Working…" : "Reading the page…", 0.5);
+      $(".stop").hidden = false;
+      $(".stop").onclick = () => { chrome.runtime.sendMessage({ type: "agent:stop" }); progress("Stopped", 1); };
+    }
+    if (m.kind === "ask") {
+      const c = document.createElement("form");
+      c.className = "confirm";
+      c.innerHTML = `<p></p><input placeholder="Your answer"><div><button class="yes">Send</button></div>`;
+      c.querySelector("p").textContent = m.text;
+      c.onsubmit = (e) => { e.preventDefault(); chrome.runtime.sendMessage({ type: "agent:answer", answer: c.querySelector("input").value }); c.remove(); };
+      box.appendChild(c);
+      c.querySelector("input").focus();
+      progress("Waiting for you", 1);
+    }
+    if (m.kind === "error") { progress(m.text, 1); box.querySelector(".log li.now")?.classList.remove("now"); }
+    if (m.kind === "done") {
+      box.querySelector(".log li.now")?.classList.remove("now");
+      progress("Done", 1);
+      const d = document.createElement("div");
+      d.className = "answer";
+      const p = document.createElement("p"); p.textContent = m.text; d.appendChild(p);
+      for (const it of (m.items || []).slice(0, 15)) {
+        const a = document.createElement(it.url ? "a" : "div");
+        a.className = "item";
+        if (it.url) { a.href = it.url; a.target = "_blank"; a.rel = "noopener"; }
+        a.innerHTML = `<b></b><span></span><em></em>`;
+        a.querySelector("b").textContent = it.title || "";
+        a.querySelector("span").textContent = it.note || "";
+        a.querySelector("em").textContent = it.price || "";
+        d.appendChild(a);
+      }
+      box.querySelector(".answer")?.remove();
+      box.appendChild(d);
+      rememberLater("answer", { ...m });
+    }
+  }
+
+  // ---------------- messages from the popup ----------------
+  chrome.runtime.onMessage.addListener((m, _s, reply) => {
+    (async () => {
+      try { await handle(m, reply); } catch (e) { console.warn("[rackr]", e); try { reply({ error: String(e.message || e), count: 0, discounted: 0, maxDiscount: 0, buckets: [] }); } catch {} }
+    })();
+    return true;
+  });
+  async function handle(m, reply) {
+    {
+      if (m.type === "agent:snapshot") { reply(snapshot()); return; }
+      if (m.type === "agent:act") { let result; try { result = await act(m.act); } catch (e) { result = `error: ${e.message}`; } reply({ result }); return; }
+      if (m.type === "agent:ui") { agentUI(m); reply({ ok: true }); return; }
+      if (m.type === "ask") { reply({ ok: true }); await ask(m.prompt); return; }
+      if (m.type === "ask:apply") { reply({ ok: true }); await applyPending(m.filter, m.prompt); return; }
+      if (m.type === "listen") { reply({ ok: true }); listen(); return; }
+      if (m.type === "scan") {
+        if (!S.deep) S.products = fresh();
+        reply({ ...E.stats(current()), deep: !!S.deep, canDeep: HM.ok(), flights: FLY.ok(), site: location.hostname.replace(/^www\d?\./, ""), currency: S.currency });
+      } else if (m.type === "apply") {
+        if (!S.deep) S.products = fresh();
+        reply({ matches: runFilter(m.filter) });
+      } else if (m.type === "deep") {
+        reply({ started: true });
+        S.stop = false; S.busy = true; showSheet(); progress("Starting…", 0.02);
+        try {
+          if (HM.ok()) S.deep = await HM.run(progress);
+          else { S.products = await loadMore(progress); S.loaded = true; }
+        } catch (e) { progress(e.message, 1); return; } finally { S.busy = false; href = pageKey(); }
+        runFilter(m.filter || S.filter || {});
+        chrome.runtime.sendMessage({ type: "rackr:stats", stats: { ...E.stats(current()), deep: !!S.deep } }).catch(() => {});
+      } else if (m.type === "reset") {
+        clearPage(); S.deep = null; S.loaded = false; S.products = []; sheet.hidden = true; reply({ ok: true });
+      }
+    }
+  }
+
+  if (window.__rackrTest) window.__rackrDump = () => ({ S, extract, priceElements, cardFor });
+  // a client-side route change invalidates the scan
+  const pageKey = () => {
+    const q = new URLSearchParams(location.search);
+    ["page", "p", "pg", "start", "offset", "o", "_pos", "scroll"].forEach((k) => q.delete(k));
+    return location.pathname + "?" + q;
+  };
+  let href = pageKey();
+  setInterval(() => {
+    if (S.busy || pageKey() === href) return;
+    href = pageKey(); S.deep = null; S.loaded = false; S.products = []; clearPage();
+    if (S.pendingFilter && Date.now() - S.pendingAt < 60000) { const f = S.pendingFilter; S.pendingFilter = null; chrome.runtime.sendMessage({ type: "pending:set", filter: null }).catch(() => {}); setTimeout(() => applyPending(f), 1500); }
+  }, 1000);
+
+})();

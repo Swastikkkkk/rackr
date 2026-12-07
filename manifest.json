@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "Rackr - custom sale filters",
+  "short_name": "Rackr",
+  "version": "1.8.0",
+  "description": "Tell any website what you want, by text or voice. Rackr does it: finds deals, filters, searches, and the cheapest flight dates across the year.",
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Rackr filters",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "background": {
+    "service_worker": "src/bg.js"
+  },
+  "host_permissions": [
+    "https://oceaylrebzflgyxfjqfb.supabase.co/*",
+    "https://integrate.api.nvidia.com/*",
+    "https://*.skyscanner.co.in/*",
+    "https://*.skyscanner.com/*",
+    "https://*.skyscanner.net/*",
+    "https://*.skyscanner.co.uk/*",
+    "https://*.skyscanner.ae/*"
+  ],
+  "optional_host_permissions": [
+    "<all_urls>"
+  ]
+}

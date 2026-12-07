@@ -1,0 +1,178 @@
+// Rackr Ask: turns a typed or spoken prompt into an intent. Pure, no DOM.
+(function (root) {
+  const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  const monthIdx = (w) => MONTHS.indexOf(String(w).toLowerCase().slice(0, 3));
+  const NUM = (s) => Number(String(s).replace(/[,\s]/g, "").replace(/k$/i, "000"));
+
+  function clean(p) {
+    return " " + String(p || "").toLowerCase()
+      .replace(/[“”"']/g, "")
+      .replace(/₹|\brs\.?(?=\s?\d)|\binr\b/g, " rs ")
+      .replace(/\s+/g, " ").trim() + " ";
+  }
+
+  // ---------- flights ----------
+  function parseFlight(prompt, now = new Date()) {
+    const t = clean(prompt);
+    const out = { kind: "flight", from: "", to: "", months: [], directOnly: /\b(direct|non ?stop|nonstop)\b/.test(t), weekends: /\bweekends?\b/.test(t), maxPrice: null, top: 15 };
+
+    // "from delhi to goa", "delhi to goa", "delhi se goa", "goa from delhi"
+    const STOP = "(?= in | on | during | between | for | under | below | within | next | this | throughout | anytime | any time | cheapest | sabse | direct | non| weekend| around | before | after | by | and | return| round| both| aana| flight| ticket| on dates| on date| dates| date| either| jan| feb| mar| apr| may| jun| jul| aug| sep| oct| nov| dec| \\d|,|\\.| $)";
+    let m = t.match(new RegExp(`from (.+?) to (.+?)${STOP}`)) || t.match(new RegExp(`(?:flights?|tickets?|fly|cheapest|sabse sasta|sasti) (?:from )?(.+?) (?:to|se) (.+?)${STOP}`)) || t.match(new RegExp(` ([a-z .]+?) (?:to|se) ([a-z .]+?)${STOP}`));
+    if (m) {
+      // "delhi se goa" means from delhi to goa; strip filler words
+      const strip = (s) => s.replace(/\b(a|the|flight|flights|ticket|tickets|cheapest|cheap|find|me|show|search|sabse|sasta|sasti|le|ka|ki|ke|tak|jaane|jana|wala|wali|round|trip|return|one|way|oneway)\b/g, " ").replace(/\s+/g, " ").trim();
+      out.from = strip(m[1]);
+      out.to = strip(m[2]);
+    } else {
+      const toOnly = t.match(new RegExp(` to ([a-z .]+?)${STOP}`));
+      if (toOnly) out.to = toOnly[1].trim();
+    }
+
+    // dates
+    const y = now.getFullYear(), mo = now.getMonth();
+    const span = (start, n) => Array.from({ length: n }, (_, i) => { const d = new Date(start.getFullYear(), start.getMonth() + i, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; });
+    const nextN = t.match(/next (\d{1,2}) months?/);
+    const between = t.match(/between ([a-z]+) and ([a-z]+)/) || t.match(/from ([a-z]+) (?:to|till|until) ([a-z]+)\b/);
+    const single = t.match(/\b(?:in|during|for|month of) ([a-z]+)\b/);
+    if (nextN) out.months = span(new Date(y, mo, 1), Math.min(12, +nextN[1]));
+    else if (between && monthIdx(between[1]) > -1 && monthIdx(between[2]) > -1) {
+      const a = monthIdx(between[1]), b = monthIdx(between[2]);
+      const start = new Date(a < mo ? y + 1 : y, a, 1);
+      out.months = span(start, ((b - a + 12) % 12) + 1);
+      out.monthSet = true;
+    } else if (single && monthIdx(single[1]) > -1) {
+      const a = monthIdx(single[1]);
+      out.months = span(new Date(a < mo ? y + 1 : y, a, 1), 1);
+      out.monthSet = true;
+    } else if (/next month/.test(t)) { out.months = span(new Date(y, mo + 1, 1), 1); out.monthSet = true; }
+    else if (/this month/.test(t)) { out.months = span(new Date(y, mo, 1), 1); out.monthSet = true; }
+    else out.months = span(new Date(y, mo, 1), 12); // default: the whole year ahead
+
+    // no destination, or "anywhere": explore the cheapest destinations instead of one route
+    if (/^(anywhere|everywhere|any ?where|any ?place|kahin bhi|kahi bhi|kahin|somewhere)$/.test(out.to)) out.to = "";
+    out.explore = !out.to || /\b(anywhere|everywhere|any ?where|kahin bhi|kahi bhi|on this (site|website)|any destination|cheapest destinations?)\b/.test(t);
+    out.visaFree = /\b(visa[- ]?free|no visa|without (a )?visa|bina visa|visa on arrival|easy visa|no prior visa)\b/.test(t);
+    out.scope = /\b(outside (india|the country|my country)|international|abroad|foreign|overseas|videsh|bahar)\b/.test(t) ? "intl" : /\b(inside india|within india|in india|domestic|desh me|india me|india mein)\b/.test(t) ? "domestic" : "both";
+    if (/^(outside|inside|within)\b/.test(out.to) || /^(india|international|abroad|domestic)$/.test(out.to)) out.to = "";
+    out.explore = out.explore || !out.to;
+    const fromOnly = t.match(/\bfrom ([a-z .]+?)(?= in | on | for | under | cheapest | sabse | this | next |,|\.| $)/);
+    if (!out.from && fromOnly) out.from = fromOnly[1].trim();
+    out.from = out.from.replace(/\b(anywhere|everywhere|any ?where|any ?place|kahin bhi|kahi bhi|somewhere|cheapest|flights?|airport|on this (site|website)|this website|website)\b/g, " ").replace(/\s+/g, " ").trim();
+    // exact dates: "jan 22 or jan 23 2027", "22nd jan", "20 to 25 jan", "22/01/2027"
+    const dates = parseDates(t, now);
+    if (dates.length) {
+      out.dates = dates.map((d) => d.toDateString());
+      const ms = [...new Set(dates.map((d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`))];
+      out.months = ms;
+    }
+    const price = t.match(/(?:under|below|less than|within|max|upto|up to) (?:rs )?([\d,]+k?)/);
+    if (price) out.maxPrice = NUM(price[1]);
+    out.roundTrip = /\b(to and fro|and back|return|round ?trip|both ways|aana jaana|aana-jaana|up and down|back and forth|two ways?)\b/.test(t);
+    const stay = t.match(/(\d{1,2})\s*(?:days?|nights?|din|raat)\b/);
+    out.stay = stay ? Math.max(1, Math.min(30, +stay[1])) : 7;
+    const top = t.match(/\btop (\d{1,2})\b/);
+    if (top) out.top = +top[1];
+    return out;
+  }
+
+  function parseDates(t, now) {
+    const found = [];
+    const yearOf = (y, m, d) => { if (y) return +(y.length === 2 ? "20" + y : y); const cand = new Date(now.getFullYear(), m, d); return cand < new Date(now.getFullYear(), now.getMonth(), now.getDate()) ? now.getFullYear() + 1 : now.getFullYear(); };
+    const M = "(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*";
+    const D = "(\\d{1,2})(?:st|nd|rd|th)?";
+    const Y = "(?:,?\\s*(\\d{4}))?";
+    // month day [, day | or day | to day] [year]
+    for (const m of t.matchAll(new RegExp(`\\b${M}\\s+${D}((?:\\s*(?:,|or|and|&|/)\\s*${D.replace("(\\d", "(?:\\d")})*)(?:\\s*(?:to|till|until|-)\\s*${D})?${Y}`, "g"))) {
+      const mi = monthIdx(m[1]);
+      const days = [+m[2], ...(m[3].match(/\d{1,2}/g) || []).map(Number)];
+      const y = m[5];
+      if (m[4]) { const a = +m[2], b = +m[4]; for (let d = a; d <= b && d - a < 62; d++) days.push(d); }
+      for (const d of days) if (d >= 1 && d <= 31) found.push(new Date(yearOf(y, mi, d), mi, d));
+    }
+    // day month [year], incl. "22 or 23 jan", "20 to 25 jan"
+    for (const m of t.matchAll(new RegExp(`\\b${D}((?:\\s*(?:,|or|and|&)\\s*\\d{1,2}(?:st|nd|rd|th)?)*)(?:\\s*(?:to|till|until|-)\\s*${D})?\\s+(?:of\\s+)?${M}${Y}`, "g"))) {
+      const mi = monthIdx(m[4]);
+      const days = [+m[1], ...(m[2].match(/\d{1,2}/g) || []).map(Number)];
+      if (m[3]) { const a = +m[1], b = +m[3]; for (let d = a; d <= b && d - a < 62; d++) days.push(d); }
+      for (const d of days) if (d >= 1 && d <= 31) found.push(new Date(yearOf(m[5], mi, d), mi, d));
+    }
+    // dd/mm/yyyy
+    for (const m of t.matchAll(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})\b/g)) found.push(new Date(+(m[3].length === 2 ? "20" + m[3] : m[3]), +m[2] - 1, +m[1]));
+    const uniq = [...new Map(found.filter((d) => !isNaN(d)).map((d) => [d.toDateString(), d])).values()].sort((a, b) => a - b);
+    return uniq;
+  }
+
+  // regions people say instead of an airport
+  const REGIONS = {
+    "north india": ["DEL", "DXN", "HDO", "IXC", "JAI", "LKO", "ATQ", "SXR", "IXJ", "IXL", "DED", "VNS", "AYJ", "IXD", "GOP", "KNU", "AGR", "DHM", "PGH", "JDH", "BEK", "LUH", "AIP", "GWL", "UDR", "BKB", "KQH"],
+    "delhi ncr": ["DEL", "DXN", "HDO"], "ncr": ["DEL", "DXN", "HDO"], "uttar pradesh": ["LKO", "VNS", "AYJ", "IXD", "GOP", "KNU", "AGR", "BEK", "DXN", "HDO"], "up": ["LKO", "VNS", "AYJ", "IXD", "GOP", "KNU", "AGR", "BEK", "DXN", "HDO"],
+    "punjab": ["ATQ", "IXC", "LUH", "AIP"], "rajasthan": ["JAI", "JDH", "UDR", "BKB", "KQH"], "himachal": ["DHM", "KUU"], "uttarakhand": ["DED", "PGH"], "kashmir": ["SXR", "IXJ", "IXL"], "j&k": ["SXR", "IXJ", "IXL"],
+    "south india": ["BLR", "MAA", "HYD", "COK", "TRV", "CJB", "IXE"],
+    "west india": ["BOM", "PNQ", "AMD", "GOI", "NAG", "IDR"],
+    "east india": ["CCU", "BBI", "PAT", "GAU", "IXB", "RPR"],
+    "northeast india": ["GAU", "IXB"], "north east india": ["GAU", "IXB"],
+    "gulf": ["DXB", "AUH", "DOH"], "middle east": ["DXB", "AUH", "DOH"],
+    "southeast asia": ["BKK", "SIN", "KUL", "DPS", "HKT"],
+  };
+  const INTL = new Set(["DEL", "DXN", "ATQ", "IXC", "JAI", "LKO", "VNS", "SXR", "BOM", "BLR", "MAA", "HYD", "COK", "TRV", "CCU", "AMD", "GOI", "GOX", "PNQ", "CJB", "IXE", "CCJ", "TRZ", "BBI", "GAU", "IXB", "NAG", "GAY", "IXA", "VTZ"]);
+  // entry without a prior visa for Indian passports (Henley data via Business Today, Jul 2026); always check before travel
+  const VISA = {};
+  "Angola,Barbados,Bhutan,British Virgin Islands,Cook Islands,Dominica,Fiji,Grenada,Haiti,Jamaica,Kazakhstan,Kiribati,Macao,Macau,Malaysia,Mauritius,Micronesia,Montserrat,Nepal,Niue,Philippines,Qatar,Rwanda,Senegal,St. Vincent and the Grenadines,Gambia,The Gambia,Trinidad and Tobago,Vanuatu".split(",").forEach((c) => (VISA[c.toLowerCase()] = "Visa-free"));
+  "Burundi,Cambodia,Cape Verde,Comoros,Djibouti,Ethiopia,Guinea-Bissau,Indonesia,Jordan,Laos,Madagascar,Maldives,Marshall Islands,Mongolia,Mozambique,Myanmar,Palau,Samoa,Sierra Leone,Sri Lanka,St. Lucia,Tanzania,Thailand,Timor-Leste,Tuvalu,Zimbabwe".split(",").forEach((c) => (VISA[c.toLowerCase()] = "Visa on arrival"));
+  "Kenya,Seychelles,St. Kitts and Nevis".split(",").forEach((c) => (VISA[c.toLowerCase()] = "eTA"));
+  const visaOf = (country) => VISA[String(country || "").toLowerCase().trim()] || null;
+  const regionOf = (s) => REGIONS[String(s || "").toLowerCase().replace(/\s+/g, " ").trim()] || null;
+
+  // ---------- shopping filters ----------
+  function parseShop(prompt) {
+    const t = clean(prompt);
+    const f = { kind: "shop", minDisc: 0, maxDisc: 100, minPrice: "", maxPrice: "", sort: "disc", include: "", exclude: "", onlyDiscounted: false, hideOthers: true };
+    let m;
+    if ((m = t.match(/between (\d{1,2}) ?%? (?:and|to|-) ?(\d{1,3}) ?%/))) { f.minDisc = +m[1]; f.maxDisc = +m[2]; f.onlyDiscounted = true; }
+    else if ((m = t.match(/(\d{1,2}) ?% ?(?:-|to) ?(\d{1,3}) ?%/))) { f.minDisc = +m[1]; f.maxDisc = +m[2]; f.onlyDiscounted = true; }
+    else if ((m = t.match(/(?:at ?least|min(?:imum)?|over|above|more than)? ?(\d{1,2}) ?% ?(?:\+|plus|or more|off|discount)/))) { f.minDisc = +m[1]; f.onlyDiscounted = true; }
+    if ((m = t.match(/(?:under|below|less than|within|max|upto|up to|cheaper than) (?:rs |\$ ?)?([\d,]+k?)/))) f.maxPrice = NUM(m[1]);
+    if ((m = t.match(/(?:above|over|more than|min(?:imum)? price) (?:rs |\$ ?)?([\d,]+k?)(?! ?%)/))) f.minPrice = NUM(m[1]);
+    if (/cheapest|lowest price|sasta|low to high/.test(t)) f.sort = "low";
+    if (/biggest saving|most saving|save the most/.test(t)) f.sort = "savings";
+    if (/\bmax\w* (?:discount|disc|off)|\b(?:biggest|highest|most|best|zyada|jyada)\w* (?:amount of )?(?:discount|disc|off)|best deal|discount max/.test(t)) { f.sort = /cheapest|lowest|sasta/.test(t) ? "value" : "disc"; f.onlyDiscounted = true; }
+    if (/on sale|discounted|only sale/.test(t)) f.onlyDiscounted = true;
+    const ex = [...t.matchAll(/\b(?:no|without|not|exclude|except) ([a-z]+)/g)].map((x) => x[1]).filter((w) => !/^(more|less|than)$/.test(w));
+    if (ex.length) f.exclude = ex.join(", ");
+    const inc = t.match(/\b(?:only|just|show) ([a-z]+)\b/);
+    if (inc && !/^(sale|discounted|items?|products?|deals?|me)$/.test(inc[1])) f.include = inc[1];
+    return f;
+  }
+
+  // words that describe the product itself ("linen shirts" -> linen, shirt), used as must-match terms
+  const FILLER = new Set("show me find get give list all the a an any some with without no not only just and or of for in on to from at by than less more under below above over between upto up max min minimum maximum atleast least cheapest cheap lowest highest best biggest most top deals deal discount discounts off sale sales saving savings price prices priced rs inr items item products product things stuff options option please amount lot much really very search where hdfc icici sbi axis kotak debit credit card cards offer offers bank emi upi cashback coupon code using sasta sabse wala wali ke ki ka me mujhe dikhao do hai what which is are can you i want need looking buy".split(" "));
+  const BRANDS = { nb: "new balance", ck: "calvin klein", ua: "under armour", hm: "h&m", ae: "american eagle", tnf: "the north face", ab: "allen solly", lp: "louis philippe", rl: "ralph lauren", af: "abercrombie" };
+  const expandBrands = (s) => String(s).replace(/\b([a-z]{2,3})\b/gi, (w) => BRANDS[w.toLowerCase()] || w);
+  function productWords(prompt) {
+    prompt = expandBrands(prompt);
+    return clean(prompt).replace(/\d+[\d,]*\s*k?\s*%?/g, " ").split(/[^a-z]+/)
+      .filter((w) => w.length > 2 && !FILLER.has(w) && !/^(max|mini|disc|dsic|cheap|chep|lowe|highe|bigg|offe|wher|whre|plz|pls|sast|chahiy)/.test(w))
+      .map((w) => (w.length > 4 && /ies$/.test(w) ? w.slice(0, -3) + "y" : w.length > 3 && /(sh|ch|x|ss)es$/.test(w) ? w.slice(0, -2) : w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w))
+      .slice(0, 4);
+  }
+  // instant (no AI) when the request is about price/discount ranking; AI for actions like search, open, compare, add to cart
+  const ACTION = /\b(open|go to|goto|navigate|click|add to (cart|bag|wishlist)|login|log in|sign|compare|review|reviews|rating|size|sizes|colour|color options|details|tell me about|what is|explain|book|checkout|apply coupon|track|cancel|return)\b/i;
+  const RANKING = /%|\boff\b|discount|under|below|above|over|between|cheap|lowest|highest|biggest|sale|saving|deal|price|sasta|budget|max(imum)? discount|best/i;
+  function localShop(prompt) {
+    if (ACTION.test(prompt) || !RANKING.test(prompt)) return null;
+    const f = parseShop(prompt);
+    const ex = new Set(productWords(f.exclude.replace(/,/g, " ")));
+    const words = productWords(prompt.replace(/\b(no|without|not|exclude|except)\s+[a-z]+/gi, " ")).filter((w) => !ex.has(w));
+    if (words.length && !f.include) f.all = words.join(", ");
+    return f;
+  }
+
+  function isFlightPrompt(p) {
+    return /\b(flights?|fly|airfare|plane|tickets? to|airline)\b/i.test(p) || / se .+ (?:flight|ticket)/i.test(p);
+  }
+
+  const searchQuery = (prompt) => productWords(prompt).join(" ");
+  root.RackrAsk = { parseDates, regionOf, REGIONS, INTL, visaOf, parseFlight, parseShop, isFlightPrompt, monthIdx, localShop, productWords, searchQuery };
+  if (typeof module !== "undefined") module.exports = root.RackrAsk;
+})(typeof globalThis !== "undefined" ? globalThis : this);

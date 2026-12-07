@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rackr</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>Rackr</h1>
+        <p id="site">Reading this page…</p>
+      </div>
+      <button id="reset" class="icon" title="Reset page" aria-label="Reset page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+    </header>
+
+    <form class="ask" id="ask">
+      <button type="button" id="mic" class="mic" aria-label="Speak your request">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </button>
+      <input id="q" autocomplete="off" placeholder="Ask anything, e.g. 50% off under 2000">
+      <button class="go" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </form>
+    <div class="examples" id="examples"></div>
+
+    <section class="stats" id="stats" hidden>
+      <div><b id="sCount">0</b><span>products</span></div>
+      <div><b id="sSale">0</b><span>on sale</span></div>
+      <div><b id="sMax">0%</b><span>best deal</span></div>
+    </section>
+    <div class="spark" id="spark" aria-hidden="true"></div>
+
+    <section class="presets" id="presets" aria-label="Saved filters"></section>
+
+    <form id="f">
+      <fieldset>
+        <legend>Discount <output id="dOut">0% to 100%</output></legend>
+        <div class="dual">
+          <input type="range" id="minDisc" name="minDisc" min="0" max="100" step="5" value="0" aria-label="Minimum discount">
+          <input type="range" id="maxDisc" name="maxDisc" min="0" max="100" step="5" value="100" aria-label="Maximum discount">
+          <i class="track"><em id="fill"></em></i>
+        </div>
+      </fieldset>
+
+      <fieldset class="two">
+        <label><span>Min price</span><input name="minPrice" type="number" min="0" inputmode="numeric" placeholder="0"></label>
+        <label><span>Max price</span><input name="maxPrice" type="number" min="0" inputmode="numeric" placeholder="Any"></label>
+      </fieldset>
+
+      <label><span>Sort by</span>
+        <select name="sort">
+          <option value="disc">Highest discount first</option>
+          <option value="savings">Biggest savings (amount)</option>
+          <option value="low">Price: low to high</option>
+          <option value="high">Price: high to low</option>
+          <option value="">Page order</option>
+        </select>
+      </label>
+
+      <details>
+        <summary>Keywords</summary>
+        <label><span>Must include any of</span><input name="include" placeholder="linen, oversized, polo"></label>
+        <label><span>Exclude</span><input name="exclude" placeholder="kids, graphic"></label>
+      </details>
+
+      <div class="toggles">
+        <label class="sw"><input type="checkbox" name="onlyDiscounted" checked><i></i><span>Only items on sale</span></label>
+        <label class="sw"><input type="checkbox" name="hideOthers" checked><i></i><span>Hide the rest on the page</span></label>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="save" class="ghost">Save as preset</button>
+        <button type="submit" class="primary">Apply</button>
+      </div>
+      <button type="button" id="deep" class="deep">Scan more products</button>
+      <p class="note" id="note"></p>
+    </form>
+
+    <div class="saveRow" id="saveRow" hidden>
+      <input id="presetName" maxlength="24" placeholder="Preset name, e.g. 60%+ jackets">
+      <button id="saveOk" class="primary sm">Save</button>
+    </div>
+
+    <p class="err" id="err" hidden></p>
+
+    <details class="ai" id="aiBox">
+      <summary>AI settings <span id="aiState"></span></summary>
+      <label><span>API base URL</span><input id="aiBase" placeholder="https://integrate.api.nvidia.com/v1"></label>
+      <p class="note" style="text-align:left">Rackr's free AI works out of the box (daily limit). Add any OpenAI-compatible key to use your own.</p>
+      <label><span>API key</span><input id="aiKey" type="password" placeholder="Optional: your own key"></label>
+      <label><span>Model</span><input id="aiModel" list="models" placeholder="nvidia/nemotron-3.5-super-vl-120b-a12b"></label>
+      <datalist id="models">
+        <option value="nvidia/nemotron-3.5-super-vl-120b-a12b">Nemotron 3.5 Super (default)</option>
+        <option value="nvidia/nemotron-3.5-lightning-30b-a3b">Nemotron 3.5 Lightning (fastest)</option>
+        <option value="mistralai/mistral-large-4-1t-a52b">Mistral Large 4 (slow)</option>
+        <option value="moonshotai/kimi-k3.1-pro">Kimi K3.1 Pro (slower, strong)</option>
+        <option value="nvidia/nemotron-3-ultra-550b-a55b">Nemotron 3 Ultra</option>
+      </datalist>
+      <button type="button" id="aiSave" class="primary sm">Save</button>
+    </details>
+  </main>
+  <script src="../lib/gsap.min.js"></script>
+  <script src="../src/engine.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

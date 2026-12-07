@@ -1,0 +1,187 @@
+// Rackr popup: pick your rules, send them to the page.
+(async () => {
+  const E = globalThis.RackrEngine;
+  const $ = (id) => document.getElementById(id);
+  const form = $("f");
+  let tab, stats = null;
+
+  const defaults = { minDisc: 0, maxDisc: 100, minPrice: "", maxPrice: "", sort: "disc", include: "", exclude: "", onlyDiscounted: true, hideOthers: true };
+  const saved = await chrome.storage.sync.get(["last", "presets"]);
+  let presets = Array.isArray(saved.presets) ? saved.presets : E.PRESETS;
+  setForm({ ...defaults, ...(saved.last || {}) });
+  renderPresets();
+  gsap.from("main > *", { y: 8, opacity: 0, stagger: 0.04, duration: 0.35, ease: "power2.out" });
+
+  function getForm() {
+    const d = Object.fromEntries(new FormData(form));
+    let lo = +d.minDisc, hi = +d.maxDisc;
+    if (lo > hi) [lo, hi] = [hi, lo];
+    return {
+      minDisc: lo, maxDisc: hi, minPrice: d.minPrice ? +d.minPrice : "", maxPrice: d.maxPrice ? +d.maxPrice : "",
+      sort: d.sort, include: d.include || "", exclude: d.exclude || "",
+      onlyDiscounted: !!d.onlyDiscounted, hideOthers: !!d.hideOthers,
+    };
+  }
+  function setForm(f) {
+    for (const [k, v] of Object.entries({ ...defaults, ...f })) {
+      const el = form.elements[k];
+      if (!el) continue;
+      if (el.type === "checkbox") el.checked = !!v; else el.value = v ?? "";
+    }
+    paintRange();
+  }
+
+  function paintRange() {
+    let lo = +form.elements.minDisc.value, hi = +form.elements.maxDisc.value;
+    if (lo > hi) [lo, hi] = [hi, lo];
+    $("dOut").textContent = `${lo}% to ${hi}%`;
+    $("fill").style.left = `${lo}%`;
+    $("fill").style.right = `${100 - hi}%`;
+    document.querySelectorAll("#spark i").forEach((b, i) => b.classList.toggle("in", i * 10 + 9 >= lo && i * 10 <= hi));
+  }
+  form.elements.minDisc.oninput = form.elements.maxDisc.oninput = paintRange;
+
+  function renderPresets() {
+    const box = $("presets");
+    box.innerHTML = "";
+    presets.forEach((p, i) => {
+      const c = document.createElement("span");
+      c.className = "chip";
+      const b = document.createElement("button");
+      b.textContent = p.name;
+      b.onclick = () => { setForm(p); apply(); };
+      const x = document.createElement("button");
+      x.className = "x"; x.textContent = "×"; x.setAttribute("aria-label", `Delete ${p.name}`);
+      x.onclick = () => { presets.splice(i, 1); chrome.storage.sync.set({ presets }); renderPresets(); };
+      c.append(b, x);
+      box.appendChild(c);
+    });
+  }
+
+  $("save").onclick = () => { $("saveRow").hidden = false; $("presetName").focus(); gsap.from("#saveRow", { y: -6, opacity: 0, duration: 0.25 }); };
+  $("saveOk").onclick = () => {
+    const name = $("presetName").value.trim();
+    if (!name) return $("presetName").focus();
+    presets = [...presets.filter((p) => p.name !== name), { name, ...getForm() }];
+    chrome.storage.sync.set({ presets });
+    $("presetName").value = ""; $("saveRow").hidden = true;
+    renderPresets();
+  };
+  $("presetName").onkeydown = (e) => { if (e.key === "Enter") $("saveOk").click(); };
+
+  function err(msg) { $("err").textContent = msg; $("err").hidden = !msg; }
+
+  function showStats(s) {
+    stats = s;
+    $("stats").hidden = false;
+    $("sCount").textContent = s.count.toLocaleString();
+    $("sSale").textContent = s.discounted.toLocaleString();
+    $("sMax").textContent = `${s.maxDiscount}%`;
+    const max = Math.max(1, ...s.buckets);
+    $("spark").innerHTML = s.buckets.map((n, i) => `<i title="${i * 10}-${i * 10 + 9}%: ${n}" style="height:${Math.max(8, (n / max) * 100)}%"></i>`).join("");
+    paintRange();
+    $("deep").textContent = s.deep ? "Rescan" : s.canDeep ? "Scan every page of this sale" : "Load more products (auto-scroll)";
+    $("site").textContent = `${s.site} · ${s.deep ? "full catalog" : "this page"}`;
+  }
+
+  async function send(msg) {
+    return chrome.tabs.sendMessage(tab.id, msg);
+  }
+
+  async function apply() {
+    const f = getForm();
+    chrome.storage.sync.set({ last: f });
+    try {
+      const r = await send({ type: "apply", filter: f });
+      $("note").textContent = `${r.matches} match${r.matches === 1 ? "" : "es"} shown on the page`;
+    } catch { err("Couldn't reach this page. Reload it and try again."); }
+  }
+  form.onsubmit = (e) => { e.preventDefault(); apply(); };
+
+  $("deep").onclick = async () => {
+    const f = getForm();
+    chrome.storage.sync.set({ last: f });
+    await send({ type: "deep", filter: f });
+    $("note").textContent = "Scanning… results open on the page. You can close this.";
+  };
+  $("reset").onclick = async () => { await send({ type: "reset" }).catch(() => {}); $("note").textContent = "Page reset"; };
+
+  function setupAsk(s) {
+    const ex = s.flights
+      ? ["Cheapest flight Delhi to Goa this year", "Mumbai to Dubai direct, Feb to Apr", "Bangalore to Kolkata weekends under 5000"]
+      : aiOk ? ["Find the 5 best deals over 60% off", "Search for linen shirts under 1500", "Compare the top 3 cheapest options"] : ["Between 60 and 90% off", "Under 1500 with max discount", "Biggest savings, no kids"];
+    if (s.flights) {
+      document.body.classList.add("fly");
+      $("q").placeholder = "Delhi to Goa, cheapest this year";
+      $("site").textContent = `${s.site} · flight search across months`;
+    }
+    $("examples").innerHTML = "";
+    for (const t of ex) {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = t;
+      b.onclick = () => { $("q").value = t; $("ask").requestSubmit(); };
+      $("examples").appendChild(b);
+    }
+  }
+  // the agent may need to move between pages: ask once for access to sites (user gesture)
+  async function allowSites() {
+    try { if (!(await chrome.permissions.contains({ origins: ["<all_urls>"] }))) await chrome.permissions.request({ origins: ["<all_urls>"] }); } catch {}
+  }
+  $("ask").onsubmit = async (e) => {
+    e.preventDefault();
+    const prompt = $("q").value.trim();
+    if (!prompt) return $("q").focus();
+    if (aiOk) await allowSites();
+    try { await send({ type: "ask", prompt }); window.close(); } catch { err("Couldn't reach this page. Reload it and try again."); }
+  };
+  // voice runs on the page itself so the site's normal mic prompt can appear
+  $("mic").onclick = async () => {
+    if (aiOk) await allowSites();
+    try { await send({ type: "listen" }); window.close(); } catch { err("Couldn't reach this page. Reload it and try again."); }
+  };
+
+  chrome.runtime.onMessage.addListener((m) => { if (m.type === "rackr:stats") showStats({ ...stats, ...m.stats }); });
+
+  // AI settings
+  let aiOk = false;
+  async function aiStatus() {
+    const s = await chrome.runtime.sendMessage({ type: "ai:status" }).catch(() => null);
+    aiOk = !!(s && s.ok);
+    $("aiState").textContent = aiOk ? (s.proxy ? "· free Rackr AI" : `· your key, ${String(s.model).split("/").pop()}`) : "· not set";
+    if (aiOk) $("q").placeholder = "Tell this site what you want";
+  }
+  const stored = (await chrome.storage.local.get("ai")).ai || {};
+  $("aiBase").value = stored.baseUrl || "";
+  $("aiModel").value = stored.model || "";
+  $("aiSave").onclick = async () => {
+    const ai = { ...stored, baseUrl: $("aiBase").value.trim(), model: $("aiModel").value.trim() };
+    if ($("aiKey").value.trim()) ai.apiKey = $("aiKey").value.trim();
+    for (const k of Object.keys(ai)) if (!ai[k]) delete ai[k];
+    await chrome.storage.local.set({ ai });
+    $("aiKey").value = "";
+    await aiStatus();
+    $("aiBox").open = false;
+  };
+  await aiStatus();
+
+  // inject into the current tab
+  [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab || !/^https?:/.test(tab.url || "")) {
+    $("site").textContent = "Open a shopping site to use Rackr";
+    form.querySelectorAll("button,input,select").forEach((el) => (el.disabled = true));
+    return;
+  }
+  try {
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["lib/gsap.min.js", "src/engine.js", "src/ask.js", "src/scan.js"] });
+    const s = await send({ type: "scan" });
+    if (s?.error) throw new Error(s.error);
+    setupAsk(s);
+    if (s.flights) return;
+    showStats(s);
+    if (!s.count) err("No products with prices found here yet. Open a category or sale page.");
+  } catch (e) {
+    $("site").textContent = new URL(tab.url).hostname;
+    const blocked = /cannot be scripted|cannot access|chrome:|extensions gallery|webstore/i.test(String(e?.message));
+    err(blocked ? "Chrome doesn't allow extensions on this page." : "Couldn't read this page. Reload it and open Rackr again.");
+  }
+})();
