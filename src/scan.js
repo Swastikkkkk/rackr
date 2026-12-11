@@ -24,7 +24,7 @@
 @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(29,29,31,.12)}}
 .fl{grid-column:1/-1;display:flex;flex-direction:column;gap:14px}
 .route{display:flex;align-items:baseline;gap:8px;font-size:20px;font-weight:700;letter-spacing:-.02em}
-.cities{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:292px;overflow:auto;padding:1px 2px 1px 1px;scrollbar-width:thin}.cities.one .city span{display:none}.pickc{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;background:#1d1d1f;color:#fff;text-decoration:none}.pickc small{display:block;font-size:11px;color:#a1a1a6;font-weight:600;letter-spacing:.02em;text-transform:uppercase;margin-bottom:3px}.pickc b{font-size:16px;font-weight:700;display:block}.pickc span{font-size:12px;color:#c7c7cc}.pickc strong{font-size:20px;font-weight:700;white-space:nowrap}.city{display:flex;flex-direction:column;gap:5px;padding:9px 10px 8px;border-radius:14px;background:#fff;border:1px solid #ececf0;text-align:left;cursor:pointer;transition:border-color .15s,transform .15s;min-width:0}.city:hover{border-color:#c7c7cc;transform:translateY(-1px)}.city .t{display:flex;flex-direction:column;gap:1px}.city b{font-size:13px;font-weight:600;color:#1d1d1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.city strong{font-size:12.5px;font-weight:600;color:#3a3a3c;white-space:nowrap}.city span{font-size:11.5px;color:#86868b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.city i{display:block;height:3px;border-radius:2px;background:#ececf0;overflow:hidden}.city i::after{content:"";display:block;height:100%;width:var(--w);background:#1d1d1f;border-radius:2px}.city.top{background:#1d1d1f;border-color:#1d1d1f}.city.top b,.city.top strong{color:#fff}.city.top span{color:#a1a1a6}.city.top i{background:#3a3a3c}.city.top i::after{background:#fff}.sec{font-size:13px;font-weight:600;color:#1d1d1f;display:flex;justify-content:space-between;align-items:baseline}.sec small{font-weight:500;color:#86868b;font-size:12px}.route small{font-size:13px;font-weight:500;color:#86868b;letter-spacing:0}
+.xpl{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:16px;background:#fff;border:1px solid #e3e3e8}.xh{margin:4px 0 0;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#86868b}.xh.as{color:#b25000}.xr{display:grid;grid-template-columns:72px 1fr;gap:8px;font-size:13px;line-height:1.4}.xr span{color:#86868b}.xr b{font-weight:500;color:#1d1d1f}.cities{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:292px;overflow:auto;padding:1px 2px 1px 1px;scrollbar-width:thin}.cities.one .city span{display:none}.pickc{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;background:#1d1d1f;color:#fff;text-decoration:none}.pickc small{display:block;font-size:11px;color:#a1a1a6;font-weight:600;letter-spacing:.02em;text-transform:uppercase;margin-bottom:3px}.pickc b{font-size:16px;font-weight:700;display:block}.pickc span{font-size:12px;color:#c7c7cc}.pickc strong{font-size:20px;font-weight:700;white-space:nowrap}.city{display:flex;flex-direction:column;gap:5px;padding:9px 10px 8px;border-radius:14px;background:#fff;border:1px solid #ececf0;text-align:left;cursor:pointer;transition:border-color .15s,transform .15s;min-width:0}.city:hover{border-color:#c7c7cc;transform:translateY(-1px)}.city .t{display:flex;flex-direction:column;gap:1px}.city b{font-size:13px;font-weight:600;color:#1d1d1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.city strong{font-size:12.5px;font-weight:600;color:#3a3a3c;white-space:nowrap}.city span{font-size:11.5px;color:#86868b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.city i{display:block;height:3px;border-radius:2px;background:#ececf0;overflow:hidden}.city i::after{content:"";display:block;height:100%;width:var(--w);background:#1d1d1f;border-radius:2px}.city.top{background:#1d1d1f;border-color:#1d1d1f}.city.top b,.city.top strong{color:#fff}.city.top span{color:#a1a1a6}.city.top i{background:#3a3a3c}.city.top i::after{background:#fff}.sec{font-size:13px;font-weight:600;color:#1d1d1f;display:flex;justify-content:space-between;align-items:baseline}.sec small{font-weight:500;color:#86868b;font-size:12px}.route small{font-size:13px;font-weight:500;color:#86868b;letter-spacing:0}
 .months{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-items:end;height:92px}
 .months div{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;font-size:10px;color:#86868b}
 .months i{display:block;width:100%;border-radius:4px 4px 2px 2px;background:#e3e3e8;min-height:3px}
@@ -924,14 +924,15 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     const n = { ...it };
     const str = (v) => (typeof v === "string" ? v.trim() : "");
     const A = globalThis.RackrAsk;
-    if (!n.from && str(ai.from)) n.from = A.norm(str(ai.from));
-    if (!n.to && str(ai.to) && !ai.anywhere) n.to = A.norm(str(ai.to));
+    n.aiFilled = [];
+    if (!n.from && str(ai.from)) { n.from = A.norm(str(ai.from)); n.aiFilled.push("from"); }
+    if (!n.to && str(ai.to) && !ai.anywhere) { n.to = A.norm(str(ai.to)); n.aiFilled.push("to"); }
     if (ai.anywhere || !n.to) n.explore = true;
     if (n.scope === "both" && /^(domestic|intl)$/.test(ai.scope)) n.scope = ai.scope;
     if (ai.visaFree) n.visaFree = true;
     // only trust the AI on round trips when the user actually hinted at coming back
     if (ai.roundTrip && /\b(back|return|round|fro|wapas|aana|both ways|two ways?)\b/i.test(prompt)) n.roundTrip = true;
-    if (+ai.nights > 0 && n.stay === 7) n.stay = +ai.nights;
+    if (+ai.nights > 0 && !n.stayGiven) { n.stay = +ai.nights; n.stayGiven = true; n.aiFilled.push("stay"); }
     if (ai.directOnly) n.directOnly = true;
     if (!n.maxPrice && +ai.maxPrice > 0) n.maxPrice = +ai.maxPrice;
     if (!n.dates && /^\d{4}-\d{2}-\d{2}$/.test(ai.dateFrom || "")) {
@@ -943,11 +944,45 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
   }
 
   // the "search plan": what Rackr understood, editable, before it runs
+  // what Rackr understood, and every default it filled in, so nothing is a hidden assumption
+  function explainBox(it) {
+    const A = globalThis.RackrAsk;
+    const where = (q) => {
+      if (!q) return null;
+      const c = A.countryOf(q); if (c) return `${c.name}: every city with fares`;
+      const r = A.regionOf(q); if (r) return r.length > 1 ? `${q.replace(/\b\w/g, (x) => x.toUpperCase())}: all ${r.length} airports (${r.slice(0, 6).join(", ")}${r.length > 6 ? ", …" : ""})` : `${q.replace(/\b\w/g, (x) => x.toUpperCase())} (${r[0]})`;
+      return q.replace(/\b\w/g, (x) => x.toUpperCase());
+    };
+    const ai = new Set(it.aiFilled || []);
+    const got = [], assumed = [];
+    if (it.from) got.push(["From", where(it.from) + (ai.has("from") ? " (guessed by AI from your words)" : "")]);
+    if (it.to && !it.explore) got.push(["To", where(it.to) + (ai.has("to") ? " (guessed by AI from your words)" : "")]);
+    else assumed.push(["To", "Anywhere: you didn't name a destination, so Rackr ranks the cheapest places"]);
+    for (const [a, b] of it.fixes || []) got.push(["Spelling", `read "${a}" as ${b.replace(/\b\w/g, (x) => x.toUpperCase())}`]);
+    const fmt = (d) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    if (it.dates) got.push(["When", it.dates.length <= 4 ? it.dates.map(fmt).join(" or ") : `${fmt(it.dates[0])} to ${fmt(it.dates[it.dates.length - 1])}`]);
+    else if (it.monthSet) got.push(["When", it.months.length > 1 ? `${monthName(it.months[0])} to ${monthName(it.months[it.months.length - 1])}` : monthName(it.months[0])]);
+    else assumed.push(["When", "any day in the next 12 months (no date given)"]);
+    if (it.roundTrip) { got.push(["Trip", "round trip"]); (it.stayGiven ? got : assumed).push(["Stay", `${it.stay} nights${it.stayGiven ? "" : " (you didn't say how long)"}${ai.has("stay") ? ", guessed by AI" : ""}`]); }
+    else assumed.push(["Trip", "one-way (you didn't say return)"]);
+    if (it.directOnly) got.push(["Stops", "direct only"]); else assumed.push(["Stops", "any number of stops"]);
+    if (it.maxPrice) got.push(["Budget", `under ${Number(it.maxPrice).toLocaleString()}`]);
+    if (it.visaFree) got.push(["Visa", "no prior visa needed (Indian passport)"]);
+    const box = document.createElement("div"); box.className = "xpl";
+    const sec = (title, rows, cls) => { if (!rows.length) return; const h = document.createElement("p"); h.className = "xh " + cls; h.textContent = title; box.appendChild(h); for (const [k, v] of rows) { const r = document.createElement("div"); r.className = "xr"; r.innerHTML = "<span></span><b></b>"; r.firstChild.textContent = k; r.lastChild.textContent = v; box.appendChild(r); } };
+    sec("Understood", got, "ok");
+    sec("Not said, so Rackr will use", assumed, "as");
+    const tip = document.createElement("p"); tip.className = "hint"; tip.textContent = "Change anything below before searching.";
+    box.appendChild(tip);
+    return box;
+  }
+
   function renderPlan(prompt, it) {
     const grid = $(".grid");
     grid.innerHTML = "";
     $(".sub").textContent = "Flight search";
     const iso = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+    grid.appendChild(explainBox(it));
     const f = document.createElement("form");
     f.className = "plan";
     const d0 = it.dates ? iso(it.dates[0]) : "", d1 = it.dates ? iso(it.dates[it.dates.length - 1]) : "";

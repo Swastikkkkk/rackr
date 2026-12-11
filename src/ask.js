@@ -19,7 +19,7 @@
 
     // route: understands "from X to Y", "X to Y", "to Y from X", "Y from X", "X se Y", "Y jaana hai X se", "X -> Y", "X Y"
     const r = parseRoute(t);
-    out.from = r.from; out.to = r.to;
+    out.from = r.from; out.to = r.to; out.fixes = r.fixes;
 
     // dates
     const y = now.getFullYear(), mo = now.getMonth();
@@ -64,6 +64,7 @@
     const W = { a: 1, one: 1, two: 2, three: 3 };
     const stay = t.match(/(\d{1,2})\s*(?:days?|nights?|din|raat)\b/), wk = t.match(/\b(a|one|two|three|\d) (?:weeks?|hafte?)\b/);
     out.stay = stay ? Math.max(1, Math.min(30, +stay[1])) : wk ? Math.min(30, 7 * (W[wk[1]] || +wk[1])) : 7;
+    out.stayGiven = !!(stay || wk);
     const top = t.match(/\btop (\d{1,2})\b/);
     if (top) out.top = +top[1];
     return out;
@@ -140,7 +141,8 @@
       if (hits.length >= 2) { from = hits[0][0]; to = hits[1][0]; }
       else if (hits.length === 1) to = hits[0][0];
     }
-    return { from: fix(clip(from)), to: fix(clip(to)) };
+    const rf = clip(from), rt = clip(to), ff = fix(rf), ft = fix(rt);
+    return { from: ff, to: ft, fixes: [[rf, ff], [rt, ft]].filter(([a, b]) => a && a !== b) };
   }
 
   function parseDates(t, now) {
