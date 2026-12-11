@@ -571,7 +571,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     async run(intent, progress) {
       const c = FLY.culture();
       if (!intent.from) { const e = new Error("Which city or airport are you flying from?"); e.needFrom = true; throw e; }
-      if (!intent.to) throw new Error('Tell me where to, e.g. "cheapest flight from Delhi to Goa this year".');
+      if (!intent.to && !intent.explore) throw new Error('Tell me where to, e.g. "cheapest flight from Delhi to Goa this year".');
       progress("Finding airports…", 0.05);
       const fs = await FLY.side(intent.from, c);
       if (fs.kind === "group") throw new Error(`Flying from ${fs.group.name} is too broad. Pick a country or city to fly from.`);
