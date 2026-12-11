@@ -50,6 +50,7 @@
     const indianFrom = !out.from || IN_CITIES.has(out.from) || (REGIONS[out.from] || []).some((c) => GEO[c]);
     if (/^(outside|inside|within)\b/.test(out.to) || /^(international|abroad|domestic)$/.test(out.to) || (out.to === "india" && indianFrom)) out.to = "";
     out.explore = out.explore || !out.to;
+    out.saidAnywhere = /\b(anywhere|everywhere|any ?where|kahin|any destination|cheapest destinations?|abroad|international|overseas|videsh|foreign|domestic|within india|inside india)\b/.test(t);
     const fromOnly = t.match(/\bfrom ([a-z .]+?)(?= in | on | for | under | cheapest | sabse | this | next |,|\.| $)/);
     if (!out.from && fromOnly) out.from = fromOnly[1].trim();
     out.from = out.from.replace(/\b(anywhere|everywhere|any ?where|any ?place|kahin bhi|kahi bhi|somewhere|cheapest|flights?|airport|on this (site|website)|this website|website)\b/g, " ").replace(/\s+/g, " ").trim();

@@ -499,6 +499,16 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (hits.some((h) => h.PlaceId === sky)) return sky;
       return hits[0] ? hits[0].PlaceId : sky;
     },
+    // "anywhere": every country with fares from these airports (cheapest first), then the cities in the best ones.
+    // "abroad" leaves out the home country, "domestic" searches only inside it, "visa free" keeps visa-free countries.
+    anySide(intent, froms, fs) {
+      const A = globalThis.RackrAsk, W = globalThis.RackrWorld;
+      const homeCc = fs.kind === "country" ? fs.ctry.cc : froms.some((o) => (A.GEO || {})[o.code]) ? "in" : ((W && W.list.find((a) => a.code === froms[0].code)) || {}).cc;
+      const home = homeCc && (Object.values({ india: A.countryOf("india") }).find((x) => x && x.cc === homeCc.toLowerCase()) || { name: (W && W.countries[homeCc.toUpperCase()]) || homeCc.toUpperCase(), cc: homeCc.toLowerCase(), airports: [] });
+      if (intent.scope === "domestic" && home) return { kind: "country", ctry: { ...home } };
+      const abroad = intent.scope === "intl" || !!intent.visaFree;
+      return { kind: "group", group: { name: abroad && home ? `outside ${home.name}` : "the world", any: true, exclude: abroad && home ? [home.cc] : [], visa: !!intent.visaFree, top: 6 } };
+    },
     async countryGeo(c, ctry) {
       if (ctry.geo) return ctry.geo;
       const list = await FLY.get(`/g/autosuggest-search/api/v1/search-flight/${c.market}/${c.locale}/${encodeURIComponent(ctry.name)}`).catch(() => []);
@@ -563,9 +573,10 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (!intent.from) { const e = new Error("Which city or airport are you flying from?"); e.needFrom = true; throw e; }
       if (!intent.to) throw new Error('Tell me where to, e.g. "cheapest flight from Delhi to Goa this year".');
       progress("Finding airports…", 0.05);
-      const fs = await FLY.side(intent.from, c), ts = await FLY.side(intent.to, c, true);
+      const fs = await FLY.side(intent.from, c);
       if (fs.kind === "group") throw new Error(`Flying from ${fs.group.name} is too broad. Pick a country or city to fly from.`);
       let froms = fs.kind === "country" ? await FLY.countryAirports(c, fs.ctry) : fs.list;
+      const ts = intent.explore ? FLY.anySide(intent, froms, fs) : await FLY.side(intent.to, c, true);
       // a country or a group of countries as destination: explore every city with fares, then check the cheapest routes across months
       if (ts.kind === "country" || ts.kind === "group") {
         const { pairs, cities, label } = await FLY.scout(intent, c, froms, ts, progress);
@@ -715,13 +726,14 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         await pool(froms, async (o) => {
           const og = await FLY.geo(o, c); if (!og) return;
           for (const x of await FLY.radar(c, og, "everywhere", dates, { ...intent, roundTrip: false }).catch(human)) {
-            if (!x.nation || !price(x) || !(g.continent ? x.continent === g.continent : g.ccs.includes(x.code))) continue;
+            const inGroup = g.any ? !g.exclude.includes(x.code) && (!g.visa || !!globalThis.RackrAsk.visaOf(x.city)) : g.continent ? x.continent === g.continent : g.ccs.includes(x.code);
+            if (!x.nation || !price(x) || !inGroup) continue;
             const e = byNation.get(x.code) || { name: x.city, geo: x.geo, best: [] };
             e.best.push([price(x), o]); byNation.set(x.code, e);
           }
         }, `Checking ${g.name} from airport`);
         // the 5 cheapest countries, each explored from its 4 cheapest origins
-        targets = [...byNation.values()].map((e) => ({ ...e, min: Math.min(...e.best.map((b) => b[0])), origins: e.best.sort((a, b) => a[0] - b[0]).slice(0, 4).map((b) => b[1]) })).sort((a, b) => a.min - b.min).slice(0, 5);
+        targets = [...byNation.values()].map((e) => ({ ...e, min: Math.min(...e.best.map((b) => b[0])), origins: e.best.sort((a, b) => a[0] - b[0]).slice(0, 4).map((b) => b[1]) })).sort((a, b) => a.min - b.min).slice(0, g.top || 5);
         if (!targets.length) throw new Error(`No fares to ${g.name} from ${froms.length > 1 ? "those airports" : froms[0].name} right now. Try another month.`);
       }
       const found = [];
@@ -879,12 +891,6 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
           intent = mergeAI(intent, ai, prompt);
         }
         if (!(opts && opts.confirmed)) { renderPlan(prompt, intent); progress("Check the search, then press Search", 1); return; }
-        if (intent.explore) {
-          const x = await FLY.explore(intent, progress);
-          renderExplore(x);
-          progress(x.dests.length ? `${x.dests.length} destinations ranked` : "No destinations found", 1);
-          return;
-        }
         const r = await FLY.run(intent, progress);
         renderFlights(r);
         progress(r.intent && r.intent.blocked ? `Skyscanner paused the checks (human check), so this is what was found before that: ${r.best.length} dates` : r.best.length ? `Cheapest of ${r.best.length} dates checked` : "No prices found for that search", 1);
@@ -1071,8 +1077,10 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     const ai = new Set(it.aiFilled || []);
     const got = [], assumed = [];
     if (it.from) got.push(["From", where(it.from, true) + (ai.has("from") ? " (guessed by AI from your words)" : "")]);
+    const anyTxt = `${it.scope === "domestic" ? "anywhere in the same country" : it.scope === "intl" ? "anywhere abroad" : "anywhere"}${it.visaFree ? " with no prior visa" : ""}: the cheapest countries first, then every city in them`;
     if (it.to && !it.explore) got.push(["To", where(it.to) + (ai.has("to") ? " (guessed by AI from your words)" : "")]);
-    else assumed.push(["To", "Anywhere: you didn't name a destination, so Rackr ranks the cheapest places"]);
+    else if (it.saidAnywhere || it.visaFree) got.push(["To", anyTxt.replace(/^\w/, (x) => x.toUpperCase())]);
+    else assumed.push(["To", `Anywhere: you didn't name a destination, so Rackr ranks ${anyTxt.split(": ")[1]}`]);
     for (const [a, b] of it.fixes || []) got.push(["Spelling", `read "${a}" as ${b.replace(/\b\w/g, (x) => x.toUpperCase())}`]);
     const fmt = (d) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
     if (it.dates) got.push(["When", it.dates.length <= 4 ? it.dates.map(fmt).join(" or ") : `${fmt(it.dates[0])} to ${fmt(it.dates[it.dates.length - 1])}`]);
@@ -1299,7 +1307,8 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       // every destination city in the country, cheapest first; tap one for its own cheapest dates
       const sec = document.createElement("div"); sec.className = "sec";
       sec.innerHTML = "<span></span><small></small>";
-      sec.firstChild.textContent = `All ${r.cities.length} destinations in ${r.to.country ? r.to.country.name : r.to.name}`;
+      const where = r.to.country ? r.to.country.name : r.to.name;
+      sec.firstChild.textContent = /^(the world|outside )/.test(where) ? `${r.cities.length} cheapest destinations ${where === "the world" ? "anywhere" : where}` : `All ${r.cities.length} destinations in ${where}`;
       sec.lastChild.textContent = `${r.cities[0].rt ? "round-trip" : "one-way"}, per person · tap for dates`;
       const box = document.createElement("div"); box.className = "cities" + (new Set(r.cities.map((x) => x.origin.code)).size === 1 && !r.cities.some((x) => x.country) ? " one" : "");
       const lo = r.cities[0].price, hi = Math.max(lo + 1, ...r.cities.map((x) => x.price));
