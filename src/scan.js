@@ -24,7 +24,7 @@
 @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(29,29,31,.12)}}
 .fl{grid-column:1/-1;display:flex;flex-direction:column;gap:14px}
 .route{display:flex;align-items:baseline;gap:8px;font-size:20px;font-weight:700;letter-spacing:-.02em}
-.route small{font-size:13px;font-weight:500;color:#86868b;letter-spacing:0}
+.cities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.city{display:flex;flex-direction:column;gap:6px;padding:12px 12px 10px;border-radius:14px;background:#fff;border:1px solid #ececf0;text-align:left;cursor:pointer;transition:border-color .15s,transform .15s;min-width:0}.city:hover{border-color:#c7c7cc;transform:translateY(-1px)}.city .t{display:flex;justify-content:space-between;align-items:baseline;gap:6px}.city b{font-size:14px;font-weight:600;color:#1d1d1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.city strong{font-size:14px;font-weight:700;color:#1d1d1f;white-space:nowrap}.city span{font-size:11.5px;color:#86868b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.city i{display:block;height:3px;border-radius:2px;background:#ececf0;overflow:hidden}.city i::after{content:"";display:block;height:100%;width:var(--w);background:#1d1d1f;border-radius:2px}.city.top{background:#1d1d1f;border-color:#1d1d1f}.city.top b,.city.top strong{color:#fff}.city.top span{color:#a1a1a6}.city.top i{background:#3a3a3c}.city.top i::after{background:#fff}.sec{font-size:13px;font-weight:600;color:#1d1d1f;display:flex;justify-content:space-between;align-items:baseline}.sec small{font-weight:500;color:#86868b;font-size:12px}.route small{font-size:13px;font-weight:500;color:#86868b;letter-spacing:0}
 .months{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-items:end;height:92px}
 .months div{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;font-size:10px;color:#86868b}
 .months i{display:block;width:100%;border-radius:4px 4px 2px 2px;background:#e3e3e8;min-height:3px}
@@ -1075,35 +1075,29 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     head.appendChild(sm);
     wrap.appendChild(head);
     if (r.cities && r.cities.length > 1) {
-      // every city in the country with its cheapest fare; tap one to get its own cheapest dates
-      const lab = document.createElement("p"); lab.className = "hint"; lab.textContent = `${r.cities.length} cities in ${r.to.country ? r.to.country.name : "this country"}, cheapest first (tap one for its dates)`;
-      const box = document.createElement("div"); box.className = "rows";
-      const MAIN = /^(beijing|shanghai|guangzhou|shenzhen|chengdu|hong kong|kunming|xi.?an|chongqing|hangzhou|tokyo|osaka|bangkok|phuket|dubai|abu dhabi|london|new york|singapore|kuala lumpur|bali|denpasar|sydney|melbourne|toronto|paris|frankfurt|hanoi|ho chi minh city|seoul|istanbul|doha|riyadh|jeddah)/i;
-      const SHOW = 10;
+      // every destination city in the country, cheapest first; tap one for its own cheapest dates
+      const sec = document.createElement("div"); sec.className = "sec";
+      sec.innerHTML = "<span></span><small></small>";
+      sec.firstChild.textContent = `All ${r.cities.length} destinations in ${r.to.country ? r.to.country.name : r.to.name}`;
+      sec.lastChild.textContent = "tap for dates";
+      const box = document.createElement("div"); box.className = "cities";
+      const lo = r.cities[0].price, hi = Math.max(lo + 1, ...r.cities.map((x) => x.price));
       r.cities.forEach((x, i) => {
-        const a = document.createElement("a");
-        a.className = "row"; a.href = "#";
-        // first 10 plus the big hubs show right away, the rest behind "Show all"
-        if (i >= SHOW && !MAIN.test(x.city)) { a.style.display = "none"; a.dataset.more = "1"; }
-        a.innerHTML = `<span class="n"></span><div><b></b><span></span></div><div class="p"><em></em></div>`;
-        a.querySelector(".n").textContent = i + 1;
+        const a = document.createElement("button");
+        a.type = "button"; a.className = "city" + (i === 0 ? " top" : "");
+        a.innerHTML = `<div class="t"><b></b><strong></strong></div><span></span><i></i>`;
         a.querySelector("b").textContent = x.city;
-        a.querySelector("div span").textContent = `from ${x.origin.name}`;
-        a.querySelector(".p").prepend(cur(x.price));
-        a.querySelector("em").textContent = "recent fare";
-        a.addEventListener("click", (e) => { e.preventDefault(); ask(`${x.origin.name} to ${x.city}`, { intent: { ...r.intent, from: x.origin.code, to: x.city, dates: undefined, blocked: undefined, partialOk: undefined, capped: undefined }, confirmed: true }); });
+        a.querySelector("strong").textContent = cur(x.price);
+        a.querySelector("span").textContent = `from ${x.origin.name}`;
+        a.querySelector("i").style.setProperty("--w", `${Math.round(100 - ((x.price - lo) / (hi - lo)) * 85)}%`);
+        a.title = `${x.origin.name} → ${x.city}: ${cur(x.price)} (recent fare)`;
+        a.addEventListener("click", () => ask(`${x.origin.name} to ${x.city}`, { intent: { ...r.intent, from: x.origin.code, to: x.city, dates: undefined, blocked: undefined, partialOk: undefined, capped: undefined }, confirmed: true }));
         box.appendChild(a);
       });
-      wrap.append(lab, box);
-      const hidden = box.querySelectorAll("[data-more]").length;
-      if (hidden) {
-        const more = document.createElement("button");
-        more.type = "button"; more.className = "go2"; more.textContent = `Show all ${r.cities.length} cities`;
-        more.addEventListener("click", () => { box.querySelectorAll("[data-more]").forEach((el) => (el.style.display = "")); more.remove(); });
-        wrap.appendChild(more);
-      }
-      const lab2 = document.createElement("p"); lab2.className = "hint"; lab2.textContent = "Cheapest dates on the top routes:";
-      wrap.appendChild(lab2);
+      const sec2 = document.createElement("div"); sec2.className = "sec";
+      sec2.innerHTML = "<span>Cheapest dates on the top routes</span><small></small>";
+      sec2.lastChild.textContent = [...new Set(r.best.slice(0, 30).map((d) => d.route && d.route.to.name).filter(Boolean))].join(", ");
+      wrap.append(sec, box, sec2);
     }
     if (r.months.length > 1 && !r.intent.dates) {
       const priced = r.months.filter((x) => x.min != null);
@@ -1155,7 +1149,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       wrap.appendChild(note);
     }
     grid.appendChild(wrap);
-    gsap.from(grid.querySelectorAll(".row, .months div"), { opacity: 0, y: 8, stagger: { amount: 0.35 }, duration: 0.35, ease: "power2.out" });
+    gsap.from(grid.querySelectorAll(".city, .row, .months div"), { opacity: 0, y: 8, stagger: { amount: 0.35 }, duration: 0.35, ease: "power2.out" });
     const list = wrap.querySelector(".rows");
     const restoring = H.restoring;
     rememberLater("flights", r);
