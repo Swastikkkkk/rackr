@@ -322,20 +322,30 @@ const livePrice = pooled(async function (tabId) {
         func: () => {
           const text = document.body ? document.body.innerText : "";
           if (/are you a person or a robot|captcha/i.test(text.slice(0, 3000)) || /captcha/.test(location.pathname)) return { blocked: true };
+          const num = (x) => parseFloat(String(x).replace(/[^\d.]/g, ""));
+          const C = "(?:₹|Rs\\.?|INR|\\$|£|€|AED)\\s?([\\d,.]+)";
+          // 1) Skyscanner's own "Cheapest" sort tab: the real cheapest fare of all results
+          const tab = text.match(new RegExp("\\bCheapest\\s*\\n+\\s*" + C));
+          // 2) every result's "Total cost", ads excluded
+          const totals = [...text.matchAll(new RegExp("Flight option \\d+: (?!Advertisement)[^\\n]*?Total cost " + C, "g"))].map((m) => num(m[1])).filter((n) => n > 0);
+          const done = /\d+ results sorted by/i.test(text);
+          if (tab) return { min: num(tab[1]), done };
+          if (totals.length) return { min: Math.min(...totals), done };
           const prices = [];
           document.querySelectorAll('[class*="FlightsTicket"],[class*="Ticket_"],[data-testid*="ticket" i]').forEach((t) => {
-            const ps = (t.innerText.match(/(?:₹|Rs\.?|INR|\$|£|€|AED)\s?[\d,.]+/g) || []).map((x) => parseFloat(x.replace(/[^\d.]/g, ""))).filter((n) => n > 0);
+            const ps = (t.innerText.match(/(?:₹|Rs\.?|INR|\$|£|€|AED)\s?[\d,.]+/g) || []).map(num).filter((n) => n > 0);
             if (ps.length) prices.push(Math.min(...ps));
           });
-          return { min: prices.length ? Math.min(...prices) : -1 };
+          return { min: prices.length ? Math.min(...prices) : -1, done };
         },
       }).catch(() => [null]);
       const v = res && res.result;
       if (!v) continue;
       if (v.blocked) return { blocked: true };
+      // results stream in for a while: only trust a price once the list says it's done and it stops changing
       if (v.min > 0 && v.min === last) stable++; else stable = 0;
       last = v.min;
-      if (stable >= 2) return { price: v.min };
+      if (stable >= (v.done ? 2 : 5) && Date.now() - t0 > 6000) return { price: v.min };
     }
     return { price: last > 0 ? last : null };
   }
