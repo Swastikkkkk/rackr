@@ -896,6 +896,14 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     liveRows.reverse().forEach(({ row }) => list.prepend(row));
     [...list.querySelectorAll(".row .n")].forEach((n, i) => (n.textContent = i + 1));
     const top = liveRows[liveRows.length - 1].d;
+    const fromEl = list.parentElement && list.parentElement.querySelector(".route small.from");
+    if (fromEl) fromEl.textContent = `from ${cur(top.live)} live`;
+    const off = liveRows.filter(({ d }) => d.live > d.price * 1.3);
+    if (off.length && !list.parentElement.querySelector(".stale")) {
+      const p = document.createElement("p"); p.className = "hint stale";
+      p.textContent = `Heads up: the recent fares Skyscanner had for this route were stale (live prices came back up to ${Math.round(Math.max(...off.map(({ d }) => d.live / d.price)) * 100 - 100)}% higher). The live prices are the real ones.`;
+      list.after(p);
+    }
     progress(`Cheapest live fare: ${cur(top.live)} on ${top.date.toDateString()} (checked ${checked} dates live)`, 1);
     const cur0 = H.list.find((e) => e.kind === "flights" && e.data === r);
     if (cur0) cur0.txt = $(".status .txt").textContent;
@@ -1071,7 +1079,8 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     head.className = "route";
     head.textContent = `${r.from.name} → ${r.to.name} `;
     const sm = document.createElement("small");
-    sm.textContent = r.best[0] ? `from ${cur(r.best[0].price)}` : "";
+    sm.textContent = r.best[0] ? `from ${cur(r.best[0].price)} est.` : "";
+    sm.className = "from";
     head.appendChild(sm);
     wrap.appendChild(head);
     if (r.cities && r.cities.length > 1) {
@@ -1088,10 +1097,10 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         a.innerHTML = `<div class="t"><b></b><strong></strong></div><span></span><i></i>`;
         a.querySelector("b").textContent = x.city;
         a.querySelector("strong").textContent = cur(x.price);
-        a.querySelector("span").textContent = `from ${x.origin.name}`;
+        a.querySelector("span").textContent = `from ${x.origin.name} · one-way`;
         a.querySelector("i").style.setProperty("--w", `${Math.round(100 - ((x.price - lo) / (hi - lo)) * 85)}%`);
         a.title = `${x.origin.name} → ${x.city}: ${cur(x.price)} (recent fare)`;
-        a.addEventListener("click", () => ask(`${x.origin.name} to ${x.city}`, { intent: { ...r.intent, from: x.origin.code, to: x.city, dates: undefined, blocked: undefined, partialOk: undefined, capped: undefined }, confirmed: true }));
+        a.addEventListener("click", () => ask(`${x.origin.name} to ${x.city}${r.intent.roundTrip ? ` return ${r.intent.stay} nights` : ""}`, { intent: { ...r.intent, from: x.origin.code, to: x.city, dates: undefined, blocked: undefined, partialOk: undefined, capped: undefined }, confirmed: true }));
         box.appendChild(a);
       });
       const sec2 = document.createElement("div"); sec2.className = "sec";
@@ -1145,8 +1154,18 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       wrap.appendChild(list);
       const note = document.createElement("p");
       note.className = "hint";
-      note.textContent = "Dates marked Live were just checked on Skyscanner. Approx prices are recent cached fares and can move; tap a date for its live price.";
+      note.textContent = "Live = just checked on Skyscanner, bookable now. Approx = fares other people saw recently; they can be stale, so Rackr live-checks the top dates and re-ranks by the real price.";
       wrap.appendChild(note);
+      if (r.best.length < 4 && !r.intent.dates) {
+        // thin cached data (small airports, rare routes): say so instead of pretending this is the full picture
+        const thin = document.createElement("p"); thin.className = "hint";
+        const rt = r.best[0].route || { from: r.from, to: r.to };
+        const a = document.createElement("a"); a.target = "_blank"; a.rel = "noopener"; a.textContent = "See every date on Skyscanner";
+        a.href = `${location.origin}/transport/flights/${rt.from.code.toLowerCase()}/${rt.to.code.toLowerCase()}/?adultsv2=1&cabinclass=economy&rtn=${r.intent.roundTrip ? 1 : 0}`;
+        thin.textContent = `Skyscanner only has recent prices for ${r.best.length} date${r.best.length > 1 ? "s" : ""} on this route, so cheaper days may exist. `;
+        thin.appendChild(a);
+        wrap.appendChild(thin);
+      }
     }
     grid.appendChild(wrap);
     gsap.from(grid.querySelectorAll(".city, .row, .months div"), { opacity: 0, y: 8, stagger: { amount: 0.35 }, duration: 0.35, ease: "power2.out" });
