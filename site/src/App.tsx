@@ -310,7 +310,7 @@ export default function App() {
       <footer className="border-t border-white/5 px-5 py-10">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 text-[13px] text-neutral-500">
           <span className="flex items-center gap-2"><img src="/rackr/icon.png" alt="" className="size-5 rounded" />Rackr, built by <a href="https://github.com/Swastikkkkk" className="text-neutral-300 hover:text-white">Swastik Dutt</a></span>
-          <span>Not affiliated with Skyscanner. Prices come from Skyscanner and change often.</span>
+          <span>Not affiliated with Skyscanner. Prices come from Skyscanner and change often. <a href="/rackr/privacy.html" className="text-neutral-300 hover:text-white">Privacy</a></span>
         </div>
       </footer>
     </div>
