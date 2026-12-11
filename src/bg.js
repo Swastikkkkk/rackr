@@ -330,7 +330,9 @@ const livePrice = pooled(async function (tabId) {
           const totals = [...text.matchAll(new RegExp("Flight option \\d+: (?!Advertisement)[^\\n]*?Total cost " + C, "g"))].map((m) => num(m[1])).filter((n) => n > 0);
           const done = /\d+ results sorted by/i.test(text);
           if (tab) return { min: num(tab[1]), done };
-          if (totals.length) return { min: Math.min(...totals), done };
+          // "Total cost" is for everyone on the booking; the Cheapest tab is per person, so match it
+          const u = new URL(location.href), pax = (+u.searchParams.get("adultsv2") || 1) + (u.searchParams.get("childrenv2") || "").split("|").filter(Boolean).length;
+          if (totals.length) return { min: Math.round(Math.min(...totals) / pax), done };
           const prices = [];
           document.querySelectorAll('[class*="FlightsTicket"],[class*="Ticket_"],[data-testid*="ticket" i]').forEach((t) => {
             const ps = (t.innerText.match(/(?:₹|Rs\.?|INR|\$|£|€|AED)\s?[\d,.]+/g) || []).map(num).filter((n) => n > 0);

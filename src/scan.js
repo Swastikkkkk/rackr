@@ -1236,6 +1236,8 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const f2 = (x) => x.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
       pick.querySelector("span").textContent = [b0.ret ? `${f2(b0.date)} → ${f2(b0.ret)}` : f2(b0.date), b0.direct ? "Direct" : "1+ stops"].join(" · ");
       pick.querySelector("strong").textContent = cur(b0.price);
+      const npax = (r.intent.adults || 1) + (r.intent.children || 0);
+      if (npax > 1) pick.querySelector("span").textContent += ` · about ${cur(b0.price * npax)} for ${npax}`;
       pick.dataset.pick = "1";
       pick.querySelector("small").textContent = "Cheapest date found";
       wrap.appendChild(pick);
@@ -1252,7 +1254,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const sec = document.createElement("div"); sec.className = "sec";
       sec.innerHTML = "<span></span><small></small>";
       sec.firstChild.textContent = `All ${r.cities.length} destinations in ${r.to.country ? r.to.country.name : r.to.name}`;
-      sec.lastChild.textContent = `${r.cities[0].rt ? "round-trip" : "one-way"} fares${(r.intent.adults || 1) + (r.intent.children || 0) > 1 ? ", all passengers" : ""} · tap for dates`;
+      sec.lastChild.textContent = `${r.cities[0].rt ? "round-trip" : "one-way"}, per person · tap for dates`;
       const box = document.createElement("div"); box.className = "cities" + (new Set(r.cities.map((x) => x.origin.code)).size === 1 && !r.cities.some((x) => x.country) ? " one" : "");
       const lo = r.cities[0].price, hi = Math.max(lo + 1, ...r.cities.map((x) => x.price));
       r.cities.forEach((x, i) => {
@@ -1318,7 +1320,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       wrap.appendChild(list);
       const note = document.createElement("p");
       note.className = "hint";
-      note.textContent = "Live = just checked on Skyscanner, bookable now. Approx = fares other people saw recently; they can be stale, so Rackr live-checks the top dates and re-ranks by the real price." + (((r.intent.adults || 1) + (r.intent.children || 0) > 1 || (r.intent.cabin && r.intent.cabin !== "economy")) ? " Approx date prices are for 1 adult in economy (that's all Skyscanner's calendar has); live prices and the city grid use your passengers and cabin." : "");
+      note.textContent = "All prices are per person. Live = just checked on Skyscanner, bookable now. Approx = fares other people saw recently; they can be stale, so Rackr live-checks the top dates and re-ranks by the real price." + (r.intent.cabin && r.intent.cabin !== "economy" ? " Approx prices and the city grid are economy (Skyscanner only keeps those); live prices are for the cabin you picked." : "");
       wrap.appendChild(note);
       if (r.best.length < 4 && !r.intent.dates) {
         // thin cached data (small airports, rare routes): say so instead of pretending this is the full picture
