@@ -649,7 +649,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         if (cg) throw new Error(`No fares from ${froms.length > 1 ? "any of those " + froms.length + " airports" : froms[0].name} to ${ctry.name} right now. Try another month.`);
         for (const o of froms.slice(0, 3)) pairs.push([o, { id: ctry.airports[0], code: ctry.airports[0], name: ctry.airports[0] }]);
       }
-      return { pairs, cities: cities.slice(0, 12) };
+      return { pairs, cities: cities.slice(0, 80) };
     },
     // cheapest fare per day for one direction across months: Map(dateKey -> {date, price, direct, airline, seen})
     async oneWay(c, a, b, months, intent, label, step, total) {
@@ -1078,9 +1078,13 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       // every city in the country with its cheapest fare; tap one to get its own cheapest dates
       const lab = document.createElement("p"); lab.className = "hint"; lab.textContent = `${r.cities.length} cities in ${r.to.country ? r.to.country.name : "this country"}, cheapest first (tap one for its dates)`;
       const box = document.createElement("div"); box.className = "rows";
+      const MAIN = /^(beijing|shanghai|guangzhou|shenzhen|chengdu|hong kong|kunming|xi.?an|chongqing|hangzhou|tokyo|osaka|bangkok|phuket|dubai|abu dhabi|london|new york|singapore|kuala lumpur|bali|denpasar|sydney|melbourne|toronto|paris|frankfurt|hanoi|ho chi minh city|seoul|istanbul|doha|riyadh|jeddah)/i;
+      const SHOW = 10;
       r.cities.forEach((x, i) => {
         const a = document.createElement("a");
         a.className = "row"; a.href = "#";
+        // first 10 plus the big hubs show right away, the rest behind "Show all"
+        if (i >= SHOW && !MAIN.test(x.city)) { a.style.display = "none"; a.dataset.more = "1"; }
         a.innerHTML = `<span class="n"></span><div><b></b><span></span></div><div class="p"><em></em></div>`;
         a.querySelector(".n").textContent = i + 1;
         a.querySelector("b").textContent = x.city;
@@ -1091,6 +1095,13 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         box.appendChild(a);
       });
       wrap.append(lab, box);
+      const hidden = box.querySelectorAll("[data-more]").length;
+      if (hidden) {
+        const more = document.createElement("button");
+        more.type = "button"; more.className = "go2"; more.textContent = `Show all ${r.cities.length} cities`;
+        more.addEventListener("click", () => { box.querySelectorAll("[data-more]").forEach((el) => (el.style.display = "")); more.remove(); });
+        wrap.appendChild(more);
+      }
       const lab2 = document.createElement("p"); lab2.className = "hint"; lab2.textContent = "Cheapest dates on the top routes:";
       wrap.appendChild(lab2);
     }
