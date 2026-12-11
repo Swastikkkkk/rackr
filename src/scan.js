@@ -375,7 +375,22 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const m = location.pathname.match(/\/transport\/flights\/([a-z0-9]{3,4})\/([a-z0-9]{3,4})?/i);
       return m ? { from: m[1].toUpperCase(), to: (m[2] || "").toUpperCase() } : {};
     },
+    // 30-minute cache so repeat searches don't hit Skyscanner again (fewer "are you human" checks)
+    cache(key, val) {
+      try {
+        const k = "rackr:" + key;
+        if (val === undefined) { const c = JSON.parse(sessionStorage.getItem(k) || "null"); return c && Date.now() - c.t < 30 * 60 * 1000 ? c.v : undefined; }
+        sessionStorage.setItem(k, JSON.stringify({ t: Date.now(), v: val }));
+      } catch {}
+      return val;
+    },
     async get(url) {
+      const hit = FLY.cache(url);
+      if (hit !== undefined) return hit;
+      const j = await FLY.getLive(url);
+      return FLY.cache(url, j);
+    },
+    async getLive(url) {
       const r = await fetch(url, { credentials: "include", headers: { accept: "application/json" } });
       if (r.status === 403 || r.status === 429) {
         let to = "";
@@ -412,6 +427,9 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     },
     // cheapest cities in a country from one airport (Skyscanner's own explore API, same as its "Explore China" page)
     async radar(c, originGeo, destGeo, dates) {
+      const ck = `radar:${c.market}:${c.currency}:${originGeo}:${destGeo}:${JSON.stringify(dates)}`;
+      const hit = FLY.cache(ck);
+      if (hit !== undefined) return hit;
       const r = await fetch("/g/radar/api/v2/web-unified-search/", {
         method: "POST", credentials: "include",
         headers: { "content-type": "application/json", accept: "application/json", "X-Skyscanner-ChannelId": "banana", "X-Skyscanner-Market": c.market, "X-Skyscanner-Locale": c.locale, "X-Skyscanner-Currency": c.currency },
@@ -421,12 +439,13 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (!r.ok) return [];
       const j = await r.json();
       const block = j.countryDestination || Object.values(j).find((v) => v && Array.isArray(v.results)) || {};
-      return (block.results || []).filter((x) => x.type === "LOCATION" && x.content && x.content.flightQuotes).map((x) => {
+      const out = (block.results || []).filter((x) => x.type === "LOCATION" && x.content && x.content.flightQuotes).map((x) => {
         const l = x.content.location, q = x.content.flightQuotes;
         const sky = String(l.skyCode || "");
         const code = sky.length === 4 ? (sky[0] === "C" ? sky.slice(1) : sky.slice(0, 3)) : sky; // CSHA -> SHA, HKGA -> HKG
         return { city: l.name, code, cheapest: q.cheapest && q.cheapest.rawPrice, direct: q.direct && q.direct.rawPrice };
       });
+      return FLY.cache(ck, out);
     },
     async places(q, c) {
       const A = globalThis.RackrAsk;
@@ -446,7 +465,13 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const monthMin = new Map(intent.months.map((m) => [m, null]));
       for (let i = 0; i < pairs.length && !S.stop; i++) {
         const [f, t] = pairs[i];
-        const map = await FLY.oneWay(c, f, t, intent.months, intent, `${f.name} → ${t.name}`, i * intent.months.length, pairs.length * intent.months.length + 1);
+        if (intent.blocked) break;
+        // given routes (country search): route 1 gets every month, the others only the 4 cheapest months seen so far
+        let ms = intent.months;
+        if (given && i > 0 && ms.length > 4) ms = [...monthMin].filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]).slice(0, 4).map(([m]) => m).sort();
+        if (!ms.length) ms = intent.months.slice(0, 4);
+        if (best.length) intent.partialOk = true;
+        const map = await FLY.oneWay(c, f, t, ms, intent, `${f.name} → ${t.name}`, i * intent.months.length, pairs.length * intent.months.length + 1);
         for (const d of map.values()) {
           if (want && !want.has(d.date.toDateString())) continue;
           if (intent.maxPrice && d.price > intent.maxPrice) continue;
@@ -581,8 +606,8 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const found = [];
       if (cg) {
         let done = 0;
-        for (let i = 0; i < froms.length && !S.stop; i += 6) {
-          await Promise.all(froms.slice(i, i + 6).map(async (o) => {
+        for (let i = 0; i < froms.length && !S.stop; i += 4) {
+          await Promise.all(froms.slice(i, i + 4).map(async (o) => {
             const og = await FLY.geo(o, c);
             const list = og ? await FLY.radar(c, og, cg, dates).catch((e) => { if (/human/.test(e.message)) throw e; return []; }) : [];
             for (const x of list) {
@@ -591,7 +616,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
             }
             progress(`Checked ${++done} of ${froms.length} airports for ${ctry.name}…`, 0.05 + (done / froms.length) * 0.45);
           }));
-          await new Promise((r) => setTimeout(r, 150 + Math.random() * 150));
+          await new Promise((r) => setTimeout(r, 200 + Math.random() * 200));
         }
       }
       found.sort((a, b) => a.price - b.price);
@@ -615,7 +640,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         progress(`${label} ${monthName(m)}…`, (step + i + 1) / total);
         let j;
         try { j = await FLY.get(`/g/monthviewservice/${c.market}/${c.currency}/${c.locale}/calendar/${a.id}/${b.id}/${m}/?profile=minimalmonthviewgridv2`); }
-        catch (e) { if (/human/.test(e.message)) throw e; continue; }
+        catch (e) { if (/human/.test(e.message)) { if (map.size || intent.partialOk) { intent.blocked = e.verify || location.href; break; } throw e; } continue; }
         const row = (j.PriceGrids && j.PriceGrids.Grid && j.PriceGrids.Grid[0]) || [];
         row.forEach((cell, d) => {
           if (!cell) return;
@@ -733,7 +758,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         }
         const r = await FLY.run(intent, progress);
         renderFlights(r);
-        progress(r.best.length ? `Cheapest of ${r.best.length} dates checked` : "No prices found for that search", 1);
+        progress(r.intent && r.intent.blocked ? `Skyscanner paused the checks (human check), so this is what was found before that: ${r.best.length} dates` : r.best.length ? `Cheapest of ${r.best.length} dates checked` : "No prices found for that search", 1);
       } else {
         const f = quick || A.parseShop(prompt);
         store.set({ last: f });
