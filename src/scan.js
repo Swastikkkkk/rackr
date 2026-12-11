@@ -421,7 +421,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       q = q.trim();
       const known = CITIES[q.toLowerCase().replace(/\s+(city|airport)$/, "")];
       if (known) return { id: known[0], code: known[0], name: known[1] };
-      if (/^[a-z]{3,4}$/i.test(q) && q === q.toUpperCase()) { const nm = Object.values(CITIES).find((v) => v[0] === q); const ap = globalThis.RackrAsk.AIRPORTS_IN.find((a) => a.code === q); const wa = !nm && !ap && globalThis.RackrWorld ? globalThis.RackrWorld.list.find((a) => a.code === q) : null; return { id: q, code: q, name: nm ? nm[1] : ap ? ap.city : wa && wa.city ? wa.city : q, geo: ap && ap.geo }; }
+      if (/^[a-z]{3,4}$/i.test(q) && q === q.toUpperCase()) { const nm = Object.values(CITIES).find((v) => v[0] === q); const ap = globalThis.RackrAsk.AIRPORTS_IN.find((a) => a.code === q); const wa = !nm && !ap && globalThis.RackrWorld ? globalThis.RackrWorld.list.find((a) => a.code === q) : null; return { id: q, code: q, name: ap ? ap.city : nm && nm[1] && nm[1] !== q ? nm[1] : wa && wa.city ? wa.city : q, geo: ap && ap.geo }; }
       const list = await FLY.get(`/g/autosuggest-search/api/v1/search-flight/${c.market}/${c.locale}/${encodeURIComponent(q)}`);
       // only accept a suggestion whose own name matches what was typed (no "north india" -> Amsterdam via "North Holland")
       const n = (v) => String(v || "").toLowerCase().replace(/[^a-z]/g, "");
@@ -507,7 +507,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const home = homeCc && (Object.values({ india: A.countryOf("india") }).find((x) => x && x.cc === homeCc.toLowerCase()) || { name: (W && W.countries[homeCc.toUpperCase()]) || homeCc.toUpperCase(), cc: homeCc.toLowerCase(), airports: [] });
       if (intent.scope === "domestic" && home) return { kind: "country", ctry: { ...home } };
       const abroad = intent.scope === "intl" || !!intent.visaFree;
-      return { kind: "group", group: { name: abroad && home ? `outside ${home.name}` : "the world", any: true, exclude: abroad && home ? [home.cc] : [], visa: !!intent.visaFree, top: 6 } };
+      return { kind: "group", group: { name: abroad && home ? `Anywhere outside ${home.name}` : "Anywhere", any: true, exclude: abroad && home ? [home.cc] : [], visa: !!intent.visaFree, top: 6 } };
     },
     async countryGeo(c, ctry) {
       if (ctry.geo) return ctry.geo;
@@ -1308,7 +1308,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const sec = document.createElement("div"); sec.className = "sec";
       sec.innerHTML = "<span></span><small></small>";
       const where = r.to.country ? r.to.country.name : r.to.name;
-      sec.firstChild.textContent = /^(the world|outside )/.test(where) ? `${r.cities.length} cheapest destinations ${where === "the world" ? "anywhere" : where}` : `All ${r.cities.length} destinations in ${where}`;
+      sec.firstChild.textContent = /^Anywhere/.test(where) ? `${r.cities.length} cheapest destinations, ${where.toLowerCase()}` : `All ${r.cities.length} destinations in ${where}`;
       sec.lastChild.textContent = `${r.cities[0].rt ? "round-trip" : "one-way"}, per person · tap for dates`;
       const box = document.createElement("div"); box.className = "cities" + (new Set(r.cities.map((x) => x.origin.code)).size === 1 && !r.cities.some((x) => x.country) ? " one" : "");
       const lo = r.cities[0].price, hi = Math.max(lo + 1, ...r.cities.map((x) => x.price));
