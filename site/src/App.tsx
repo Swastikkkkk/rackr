@@ -15,7 +15,7 @@ import CountUp from "@/components/CountUp";
 gsap.registerPlugin(ScrollTrigger);
 
 const REPO = "https://github.com/Swastikkkkk/rackr";
-const ZIP = `${REPO}/archive/refs/heads/main.zip`;
+const ZIP = "/rackr/rackr.zip";
 const N = (n: number) => "₹" + n.toLocaleString("en-IN");
 
 // real results from a Rackr search on skyscanner.co.in, 11 Dec 2026
@@ -132,7 +132,7 @@ export default function App() {
               textAlign="left"
             />
             <BlurText
-              text="Type or say it. Rackr finds the cheapest flight across every airport in India, every city in a country and every day of the year, and the real discounts on any store."
+              text="Type or say it. Rackr finds the cheapest flight from every airport in a country to every city in another, on every day of the year, anywhere in the world. And the real discounts on any store."
               className="mt-6 max-w-[34rem] text-[18px] leading-relaxed text-neutral-400"
               delay={25}
               animateBy="words"
@@ -294,7 +294,7 @@ export default function App() {
               <>Download Rackr and unzip it.</>,
               <>Open <code className="rounded bg-white/10 px-1.5 py-0.5 text-[13px]">edge://extensions</code> (or <code className="rounded bg-white/10 px-1.5 py-0.5 text-[13px]">chrome://extensions</code>) and turn on Developer mode.</>,
               <>Click Load unpacked and pick the unzipped folder.</>,
-              <>Open skyscanner.co.in or any sale page, click the Rackr icon and ask.</>,
+              <>Click the Rackr icon on any tab and ask. Flights open Skyscanner for you; on a shop it filters the sale.</>,
             ].map((x, i) => (
               <li key={i} className="flex gap-4"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-[13px] font-semibold text-black">{i + 1}</span><span className="pt-0.5">{x}</span></li>
             ))}

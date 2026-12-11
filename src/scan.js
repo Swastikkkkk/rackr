@@ -363,7 +363,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
 
   // ---------------- Skyscanner: cheapest dates across months ----------------
   const FLY = {
-    ok: () => /(^|\.)skyscanner\./.test(location.hostname),
+    ok: () => { const y = /(^|\.)skyscanner\./.test(location.hostname); if (y) try { chrome.storage.local.set({ skyHost: location.origin }); } catch {} return y; },
     culture() {
       const c = decodeURIComponent((document.cookie.match(/(?:^|; )ssculture=([^;]+)/) || [])[1] || "");
       const get = (k) => (c.match(new RegExp(k + ":+([^&|;]+)")) || [])[1];
@@ -421,8 +421,11 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (p.geo) return p.geo;
       const A = globalThis.RackrAsk;
       if (A.GEO[p.code]) return (p.geo = A.GEO[p.code]);
+      const k = "rackr:geo:" + p.code;
+      try { const g = localStorage.getItem(k); if (g) return (p.geo = g); } catch {}
       const list = await FLY.get(`/g/autosuggest-search/api/v1/search-flight/${c.market}/${c.locale}/${encodeURIComponent(p.code)}`).catch(() => []);
       const hit = (list || []).find((h) => h.PlaceId === p.code);
+      if (hit) try { localStorage.setItem(k, hit.GeoId); } catch {}
       return (p.geo = hit ? hit.GeoId : null);
     },
     // cheapest cities in a country from one airport (Skyscanner's own explore API, same as its "Explore China" page)
@@ -455,10 +458,12 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       return FLY.cache(ck, out);
     },
     // what a place name means: a country (any in the world), a group of countries, or a list of airports
-    async side(q, c) {
+    async side(q, c, dest) {
       const A = globalThis.RackrAsk;
       const g = A.groupOf(q);
       if (g) return { kind: "group", group: g };
+      // a whole country as destination is explored city by city; as origin it expands to its airports
+      if (dest && A.countryOf(q)) return { kind: "country", ctry: { ...A.countryOf(q) } };
       if (A.regionOf(q)) return { kind: "airports", list: await FLY.places(q, c) };
       const known = A.countryOf(q);
       if (known) return { kind: "country", ctry: { ...known } };
@@ -471,6 +476,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       }
       return { kind: "airports", list: await FLY.places(q, c) };
     },
+    MAX_ORIGINS: 120,
     // Skyscanner city code (CSHA, CIXA) -> code its calendar and links accept: the city itself if it has several airports, else its airport
     async cityCode(c, name, sky) {
       const list = await FLY.get(`/g/autosuggest-search/api/v1/search-flight/${c.market}/${c.locale}/${encodeURIComponent(name)}`).catch(() => []);
@@ -485,6 +491,15 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     },
     // a foreign country as origin: its main airports
     async countryAirports(c, ctry) {
+      const W = globalThis.RackrWorld;
+      if (W) {
+        const all = W.byCountry(ctry.cc);
+        if (all.length) {
+          const pick = all.slice(0, FLY.MAX_ORIGINS);
+          ctry.originNote = all.length > pick.length ? `${pick.length} biggest of ${all.length} airports` : `all ${all.length} airports`;
+          return pick.map((a) => ({ id: a.code, code: a.code, name: a.city || a.code, geo: (globalThis.RackrAsk.GEO || {})[a.code] }));
+        }
+      }
       if (ctry.airports && ctry.airports.length) return Promise.all(ctry.airports.map((code) => FLY.place(code, c)));
       const list = await FLY.get(`/g/autosuggest-search/api/v1/search-flight/${c.market}/${c.locale}/${encodeURIComponent(ctry.name + " airport")}`).catch(() => []);
       const hits = (list || []).filter((h) => h.CountryId === ctry.cc.toUpperCase() && /^[A-Z]{3}$/.test(h.PlaceId)).slice(0, 6);
@@ -533,7 +548,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (!intent.from) { const e = new Error("Which city or airport are you flying from?"); e.needFrom = true; throw e; }
       if (!intent.to) throw new Error('Tell me where to, e.g. "cheapest flight from Delhi to Goa this year".');
       progress("Finding airports…", 0.05);
-      const fs = await FLY.side(intent.from, c), ts = await FLY.side(intent.to, c);
+      const fs = await FLY.side(intent.from, c), ts = await FLY.side(intent.to, c, true);
       if (fs.kind === "group") throw new Error(`Flying from ${fs.group.name} is too broad. Pick a country or city to fly from.`);
       let froms = fs.kind === "country" ? await FLY.countryAirports(c, fs.ctry) : fs.list;
       // a country or a group of countries as destination: explore every city with fares, then check the cheapest routes across months
@@ -666,12 +681,13 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const price = (x) => (intent.directOnly ? x.direct : x.cheapest);
       const pool = async (items, fn, label) => {
         let done = 0;
-        for (let i = 0; i < items.length && !S.stop; i += 4) {
-          await Promise.all(items.slice(i, i + 4).map(async (it) => { await fn(it); progress(`${label} ${++done} of ${items.length}…`, 0.05 + (done / items.length) * 0.45); }));
-          await new Promise((r) => setTimeout(r, 200 + Math.random() * 200));
+        for (let i = 0; i < items.length && !S.stop; i += 6) {
+          await Promise.all(items.slice(i, i + 6).map(async (it) => { await fn(it); progress(`${label} ${++done} of ${items.length}…${S.bestSoFar ? ` Cheapest so far: ${S.bestSoFar.t}` : ""}`, 0.05 + (done / items.length) * 0.45); }));
+          await new Promise((r) => setTimeout(r, 120 + Math.random() * 120));
         }
       };
       const human = (e) => { if (/human/.test(e.message)) throw e; return []; };
+      S.bestSoFar = null;
       let targets, label;
       if (ts.kind === "country") {
         const geo = await FLY.countryGeo(c, ts.ctry);
@@ -697,7 +713,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const jobs = targets.flatMap((t) => t.origins.map((o) => [t, o]));
       await pool(jobs, async ([t, o]) => {
         const og = await FLY.geo(o, c); if (!og) return;
-        for (const x of await FLY.radar(c, og, t.geo, dates, intent).catch(human)) if (price(x) && x.code && !x.nation) found.push({ origin: o, city: x.city, code: x.code, price: price(x), country: t.name });
+        for (const x of await FLY.radar(c, og, t.geo, dates, intent).catch(human)) if (price(x) && x.code && !x.nation) { found.push({ origin: o, city: x.city, code: x.code, price: price(x), country: t.name }); if (!S.bestSoFar || price(x) < S.bestSoFar.p) S.bestSoFar = { p: price(x), t: `${o.name} → ${x.city} ${Number(price(x)).toLocaleString(undefined, { style: "currency", currency: c.currency, maximumFractionDigits: 0 })}` }; }
       }, ts.kind === "group" ? "Exploring cities, route" : "Checked airport");
       found.sort((a, b) => a.price - b.price);
       const cities = [];
@@ -823,7 +839,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     root.querySelector(".ask input").value = prompt;
     showSheet();
     // 1) instant, exact: flights on Skyscanner, and price/discount ranking on any store
-    const quick = !FLY.ok() && !A.isFlightPrompt(prompt) ? A.localShop(prompt) : null;
+    const quick = !FLY.ok() && !A.looksLikeFlight(prompt) ? A.localShop(prompt) : null;
     const flightHere = FLY.ok() && (A.isFlightPrompt(prompt) || / (?:to|se|o|2|from) /i.test(` ${prompt} `) || /cheap|sasta|anywhere|everywhere|kahin|->|→/i.test(prompt) || (() => { const x = A.parseFlight(prompt); return !!(x.from || x.to); })());
     if (quick && !S.deep) S.products = fresh();
     if (!flightHere && !(quick && current().length)) {
@@ -834,8 +850,13 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     $(".agent").innerHTML = "";
     S.stop = false; S.busy = true;
     try {
-      if (FLY.ok() || A.isFlightPrompt(prompt)) {
-        if (!FLY.ok()) throw new Error("Open skyscanner.co.in (any page), then ask again. Flight search runs on Skyscanner.");
+      if (FLY.ok() || A.isFlightPrompt(prompt) || A.looksLikeFlight(prompt)) {
+        if (!FLY.ok()) {
+          // flights run on Skyscanner: open it in a new tab and run the same question there
+          progress("Opening Skyscanner and searching there…", 0.1);
+          await chrome.runtime.sendMessage({ type: "flight:handoff", prompt });
+          return;
+        }
         let intent = opts && opts.intent ? opts.intent : A.parseFlight(prompt);
         if (!(opts && opts.intent)) {
           progress("Understanding your request…", 0.3);
@@ -1021,15 +1042,20 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
   // what Rackr understood, and every default it filled in, so nothing is a hidden assumption
   function explainBox(it) {
     const A = globalThis.RackrAsk;
-    const where = (q) => {
+    const where = (q, origin) => {
       if (!q) return null;
-      const c = A.countryOf(q); if (c) return `${c.name}: every city with fares`;
+      const W = globalThis.RackrWorld;
+      const g = A.groupOf(q); if (g) return `${g.name}: the cheapest countries, then every city in them`;
+      const c = A.countryOf(q);
+      if (origin && A.regionOf(q) && (!c || c.cc === "in")) { const r = A.regionOf(q); return `${q.replace(/\b\w/g, (x) => x.toUpperCase())}: all ${r.length} airports (${r.slice(0, 6).join(", ")}${r.length > 6 ? ", …" : ""})`; }
+      if (c && origin && W) { const n = W.byCountry(c.cc).length; return `${c.name}: ${n > 120 ? `the 120 biggest of ${n} airports` : `all ${n} airports`}`; }
+      if (c) return `${c.name}: every city with fares`;
       const r = A.regionOf(q); if (r) return r.length > 1 ? `${q.replace(/\b\w/g, (x) => x.toUpperCase())}: all ${r.length} airports (${r.slice(0, 6).join(", ")}${r.length > 6 ? ", …" : ""})` : `${q.replace(/\b\w/g, (x) => x.toUpperCase())} (${r[0]})`;
       return q.replace(/\b\w/g, (x) => x.toUpperCase());
     };
     const ai = new Set(it.aiFilled || []);
     const got = [], assumed = [];
-    if (it.from) got.push(["From", where(it.from) + (ai.has("from") ? " (guessed by AI from your words)" : "")]);
+    if (it.from) got.push(["From", where(it.from, true) + (ai.has("from") ? " (guessed by AI from your words)" : "")]);
     if (it.to && !it.explore) got.push(["To", where(it.to) + (ai.has("to") ? " (guessed by AI from your words)" : "")]);
     else assumed.push(["To", "Anywhere: you didn't name a destination, so Rackr ranks the cheapest places"]);
     for (const [a, b] of it.fixes || []) got.push(["Spelling", `read "${a}" as ${b.replace(/\b\w/g, (x) => x.toUpperCase())}`]);
@@ -1220,8 +1246,13 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       wb.onclick = async () => {
         const mk = `${b0.date.getFullYear()}-${String(b0.date.getMonth() + 1).padStart(2, "0")}`;
         const watch = { id: `${rt0.from.code}-${rt0.to.code}-${mk}-${b0.ret ? "rt" : "ow"}`, from: rt0.from.code, fromName: rt0.from.name, to: rt0.to.code, toName: rt0.to.name, month: mk, rt: !!b0.ret, stay: r.intent.stay, price: b0.live || b0.price, currency: r.currency, market: FLY.culture().market, locale: FLY.culture().locale, host: location.origin, link: FLY.link(r, b0), added: Date.now() };
-        const res = await chrome.runtime.sendMessage({ type: "watch:add", watch }).catch(() => null);
-        wb.textContent = res && res.ok ? "Watching" : "Couldn't watch"; wb.disabled = true;
+        let res = await chrome.runtime.sendMessage({ type: "watch:add", watch }).catch((e) => ({ ok: false, error: String(e && e.message || e) }));
+        if (!res || !res.ok) {
+          // background is an older copy (extension not reloaded) or asleep: save it ourselves; the background picks it up on its next start
+          try { const { watches = [] } = await chrome.storage.local.get("watches"); await chrome.storage.local.set({ watches: [...watches.filter((x) => x.id !== watch.id), { ...watch, last: watch.price, checked: Date.now() }].slice(-20) }); res = { ok: true, saved: true }; } catch (e) { res = { ok: false, error: String(e.message || e) }; }
+        }
+        wb.textContent = res.ok ? "Watching" : "Couldn't watch"; wb.disabled = true;
+        if (!res.ok) progress(`Couldn't save the watch: ${res.error || "unknown error"}. Reload Rackr in your extensions page and try again.`, 1);
         if (res && res.ok) progress(`Watching ${rt0.from.name} → ${rt0.to.name} in ${monthName(mk)}. Rackr checks every 6 hours and notifies you if it drops below ${cur(watch.price)}.`, 1);
       };
       wrap.appendChild(acts);

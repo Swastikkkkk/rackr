@@ -1,7 +1,7 @@
 // Rackr agent: reads the page, asks the model for the next step, acts, repeats.
 try { importScripts("config.local.js"); } catch { self.RACKR_DEFAULTS = {}; }
 
-const FILES = ["lib/gsap.min.js", "src/engine.js", "src/ask.js", "src/scan.js"];
+const FILES = ["lib/gsap.min.js", "lib/world-airports.js", "src/engine.js", "src/ask.js", "src/scan.js"];
 const MAX_STEPS = 30;
 const runs = new Map(); // tabId -> run state
 
@@ -397,6 +397,7 @@ const pending = new Map(); // tabId -> {filter, prompt, until}
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (m.type === "pending:set" && sender.tab && !m.filter) { pending.delete(sender.tab.id); reply({ ok: true }); return false; }
   if (m.type === "pending:set" && sender.tab) { pending.set(sender.tab.id, { filter: m.filter, prompt: m.prompt, until: Date.now() + 60000 }); reply({ ok: true }); return false; }
+  if (m.type === "flight:handoff") { flightHandoff(m.prompt).then(() => reply({ ok: true }), (e) => reply({ ok: false, error: String(e.message || e) })); return true; }
   if (m.type === "watch:add") { addWatch(m.watch).then(() => reply({ ok: true }), () => reply({ ok: false })); return true; }
   if (m.type === "watch:list") { chrome.storage.local.get("watches").then((x) => reply(x.watches || [])); return true; }
   if (m.type === "watch:remove") { chrome.storage.local.get("watches").then(async (x) => { await chrome.storage.local.set({ watches: (x.watches || []).filter((w) => w.id !== m.id) }); reply({ ok: true }); }); return true; }
@@ -486,3 +487,27 @@ chrome.notifications.onClicked.addListener(async (id) => {
   const w = watches.find((x) => x.id === id);
   if (w) chrome.tabs.create({ url: w.link });
 });
+
+// flights asked anywhere run on Skyscanner: open it, inject Rackr, ask the same question there
+async function flightHandoff(prompt) {
+  const { skyHost } = await chrome.storage.local.get("skyHost");
+  const tab = await chrome.tabs.create({ url: (skyHost || "https://www.skyscanner.co.in") + "/", active: true });
+  await new Promise((res) => {
+    const done = (id, info) => { if (id === tab.id && info.status === "complete") { chrome.tabs.onUpdated.removeListener(done); res(); } };
+    chrome.tabs.onUpdated.addListener(done);
+    setTimeout(() => { chrome.tabs.onUpdated.removeListener(done); res(); }, 20000);
+  });
+  await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: FILES });
+  await new Promise((r) => setTimeout(r, 600));
+  await chrome.tabs.sendMessage(tab.id, { type: "ask", prompt });
+}
+// keep the 6-hourly watch running after restarts, and pick up watches saved while the background was asleep
+async function ensureWatchAlarm() {
+  try {
+    const { watches = [] } = await chrome.storage.local.get("watches");
+    if (watches.length && !(await chrome.alarms.get("rackr-watch"))) await chrome.alarms.create("rackr-watch", { periodInMinutes: 360, delayInMinutes: 30 });
+  } catch {}
+}
+chrome.runtime.onStartup.addListener(ensureWatchAlarm);
+chrome.runtime.onInstalled.addListener(ensureWatchAlarm);
+chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.watches) ensureWatchAlarm(); });

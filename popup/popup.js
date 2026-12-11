@@ -166,13 +166,33 @@
 
   // inject into the current tab
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab || !/^https?:/.test(tab.url || "")) {
-    $("site").textContent = "Open a shopping site to use Rackr";
+  // tell the user when a newer Rackr is out (unpacked installs don't update themselves)
+  fetch("https://swastikkkkk.github.io/rackr/version.json", { cache: "no-store" }).then((r) => r.json()).then((v) => {
+    const cur = chrome.runtime.getManifest().version.split(".").map(Number), nv = String(v.version).split(".").map(Number);
+    const newer = nv.some((n, i) => n > (cur[i] || 0) && nv.slice(0, i).every((m, j) => m === (cur[j] || 0)));
+    if (!newer) return;
+    const b = document.createElement("a");
+    b.href = v.download; b.target = "_blank"; b.className = "upd";
+    b.textContent = `Rackr ${v.version} is out. Get the update`;
+    document.body.prepend(b);
+  }).catch(() => {});
+  // flights work from any tab: Rackr opens Skyscanner and runs the question there
+  const handoff = async (prompt) => { await chrome.runtime.sendMessage({ type: "flight:handoff", prompt }); window.close(); };
+  const offPage = () => {
+    setupAsk({ flights: true, site: "Any tab" });
+    $("site").textContent = "Ask for a flight: Rackr opens Skyscanner and searches there";
     form.querySelectorAll("button,input,select").forEach((el) => (el.disabled = true));
-    return;
-  }
+    $("ask").onsubmit = async (e) => {
+      e.preventDefault();
+      const prompt = $("q").value.trim();
+      if (!prompt) return $("q").focus();
+      if (globalThis.RackrAsk && RackrAsk.looksLikeFlight(prompt)) return handoff(prompt);
+      err("Open a shopping site for deals and filters. For flights, ask something like \"delhi to goa in jan\".");
+    };
+  };
+  if (!tab || !/^https?:/.test(tab.url || "")) return offPage();
   try {
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["lib/gsap.min.js", "src/engine.js", "src/ask.js", "src/scan.js"] });
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["lib/gsap.min.js", "lib/world-airports.js", "src/engine.js", "src/ask.js", "src/scan.js"] });
     const s = await send({ type: "scan" });
     if (s?.error) throw new Error(s.error);
     setupAsk(s);
@@ -182,6 +202,7 @@
   } catch (e) {
     $("site").textContent = new URL(tab.url).hostname;
     const blocked = /cannot be scripted|cannot access|chrome:|extensions gallery|webstore/i.test(String(e?.message));
-    err(blocked ? "Chrome doesn't allow extensions on this page." : "Couldn't read this page. Reload it and open Rackr again.");
+    if (blocked) return offPage();
+    err("Couldn't read this page. Reload it and open Rackr again.");
   }
 })();

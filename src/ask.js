@@ -46,7 +46,9 @@
     out.explore = !out.to || /\b(anywhere|everywhere|any ?where|kahin bhi|kahi bhi|on this (site|website)|any destination|cheapest destinations?)\b/.test(t);
     out.visaFree = /\b(visa[- ]?free|no visa|without (a )?visa|bina visa|visa on arrival|easy visa|no prior visa)\b/.test(t);
     out.scope = /\b(outside (india|the country|my country)|international|abroad|foreign|overseas|videsh|bahar)\b/.test(t) ? "intl" : /\b(inside india|within india|in india|domestic|desh me|india me|india mein)\b/.test(t) ? "domestic" : "both";
-    if (/^(outside|inside|within)\b/.test(out.to) || /^(india|international|abroad|domestic)$/.test(out.to)) out.to = "";
+    // "delhi to india" / "anywhere in india" from an Indian city means domestic explore; "usa to india" keeps India as the destination
+    const indianFrom = !out.from || IN_CITIES.has(out.from) || (REGIONS[out.from] || []).some((c) => GEO[c]);
+    if (/^(outside|inside|within)\b/.test(out.to) || /^(international|abroad|domestic)$/.test(out.to) || (out.to === "india" && indianFrom)) out.to = "";
     out.explore = out.explore || !out.to;
     const fromOnly = t.match(/\bfrom ([a-z .]+?)(?= in | on | for | under | cheapest | sabse | this | next |,|\.| $)/);
     if (!out.from && fromOnly) out.from = fromOnly[1].trim();
@@ -89,6 +91,7 @@
   // words that are never part of a place name
   const NOISE = new Set("i im i'm we want wanna need to go going travel travelling traveling fly flying flights flight ticket tickets airfare fare fares plane book booking find search show me get give list cheapest cheap cheaper lowest low best budget sasta sasti sabse saste wala wali the a an please pls plz what whats what's is are can you tell way ways option options deal deals for my trip one way oneway round return airport airports all any every some hai ha hain jana jaana jaane jaani karna krna chahiye chahta chahti mujhe muje humko hume ke ki ka ko le lena dikhao batao bata kitna kitne mein me main hoon and also ever in at of on by or".split(" "));
   const CITY_NAMES = ["delhi","new delhi","dilli","noida","ghaziabad","gurgaon","gurugram","mumbai","bombay","navi mumbai","bengaluru","bangalore","chennai","madras","kolkata","calcutta","hyderabad","goa","mopa","pune","ahmedabad","jaipur","kochi","cochin","trivandrum","thiruvananthapuram","lucknow","patna","guwahati","chandigarh","srinagar","leh","ladakh","varanasi","banaras","amritsar","bhubaneswar","bagdogra","siliguri","udaipur","indore","nagpur","vizag","visakhapatnam","coimbatore","mangalore","mangaluru","dehradun","port blair","andaman","raipur","bhopal","dubai","abu dhabi","sharjah","doha","singapore","bangkok","kuala lumpur","bali","denpasar","colombo","kathmandu","maldives","male","phuket","london","new york","nyc","paris","tokyo","osaka","san francisco","toronto","vancouver","sydney","melbourne","istanbul","frankfurt","munich","zurich","amsterdam","rome","milan","madrid","barcelona","hong kong","shanghai","beijing","guangzhou","shenzhen","chengdu","seoul","hanoi","ho chi minh city","da nang","manila","jakarta","riyadh","jeddah","muscat","bahrain","kuwait","cairo","nairobi","johannesburg","los angeles","chicago","boston","seattle","dallas","houston","washington","auckland","tbilisi","baku","almaty","tashkent","moscow"];
+  const IN_CITIES = new Set(CITY_NAMES.slice(0, CITY_NAMES.indexOf("dubai")));
   let KNOWN = null;
   const known = () => KNOWN || (KNOWN = [...new Set([...CITY_NAMES, ...Object.keys(REGIONS), ...Object.keys(COUNTRIES), ...Object.keys(GROUPS), ...AIRPORTS_IN.map((a) => a.city.toLowerCase())])].filter((k) => k.length > 2).sort((a, b) => b.length - a.length));
   const lev = (a, b) => { if (Math.abs(a.length - b.length) > 2) return 9; const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
@@ -243,7 +246,15 @@
   "Kenya,Seychelles,St. Kitts and Nevis".split(",").forEach((c) => (VISA[c.toLowerCase()] = "eTA"));
   const visaOf = (country) => VISA[String(country || "").toLowerCase().trim()] || null;
   const norm = (s) => String(s || "").toLowerCase().replace(/\b(?:all|every|any|the)?\s*airports?\b|\ball\b/g, " ").replace(/\s+/g, " ").trim();
-  const regionOf = (s) => REGIONS[norm(s)] || null;
+  // Indian zones first, then any state/province worldwide (California, Bavaria, Ontario...) from the bundled airport list
+  const regionOf = (s) => {
+    const k = norm(s);
+    if (REGIONS[k]) return REGIONS[k];
+    const W = root.RackrWorld;
+    if (!W || !k || CITY_NAMES.includes(k) || COUNTRIES[k] || GROUPS[k]) return null;
+    const list = W.byRegionName(k).map((a) => a.code);
+    return list.length > 1 ? list.slice(0, 120) : null;
+  };
   // countries people fly to: Skyscanner country code + main airports (hubs first)
   const COUNTRIES = {};
   [["china", "cn", "PVG PEK CAN CTU SZX"], ["japan", "jp", "NRT HND KIX"], ["thailand", "th", "BKK DMK HKT"], ["uae", "ae", "DXB AUH SHJ"], ["united arab emirates", "ae", "DXB AUH SHJ"],
@@ -252,7 +263,7 @@
    ["australia", "au", "SYD MEL BNE PER"], ["canada", "ca", "YYZ YVR"], ["germany", "de", "FRA MUC"], ["france", "fr", "CDG"], ["italy", "it", "FCO MXP"], ["spain", "es", "MAD BCN"], ["netherlands", "nl", "AMS"], ["switzerland", "ch", "ZRH GVA"],
    ["saudi arabia", "sa", "JED RUH"], ["saudi", "sa", "JED RUH"], ["qatar", "qa", "DOH"], ["oman", "om", "MCT"], ["turkey", "tr", "IST SAW"], ["south korea", "kr", "ICN"], ["korea", "kr", "ICN"], ["hong kong", "hk", "HKG"], ["russia", "ru", "SVO DME"],
    ["egypt", "eg", "CAI"], ["bhutan", "bt", "PBH"], ["bangladesh", "bd", "DAC"], ["philippines", "ph", "MNL"], ["kazakhstan", "kz", "ALA"], ["georgia", "ge", "TBS"], ["azerbaijan", "az", "GYD"], ["uzbekistan", "uz", "TAS"],
-   ["kenya", "ke", "NBO"], ["mauritius", "mu", "MRU"], ["new zealand", "nz", "AKL"], ["taiwan", "tw", "TPE"], ["cambodia", "kh", "PNH"], ["myanmar", "mm", "RGN"], ["greece", "gr", "ATH"], ["ireland", "ie", "DUB"], ["south africa", "za", "JNB CPT"]]
+   ["kenya", "ke", "NBO"], ["mauritius", "mu", "MRU"], ["new zealand", "nz", "AKL"], ["taiwan", "tw", "TPE"], ["cambodia", "kh", "PNH"], ["myanmar", "mm", "RGN"], ["greece", "gr", "ATH"], ["ireland", "ie", "DUB"], ["south africa", "za", "JNB CPT"], ["india", "in", "DEL BOM BLR MAA CCU HYD"], ["china", "cn", "PVG PEK CAN CTU SZX"]]
     .forEach(([n, cc, a]) => (COUNTRIES[n] = { name: n.replace(/\b\w/g, (x) => x.toUpperCase()).replace(/^(Uae|Usa|Uk|Us)$/, (x) => x.toUpperCase()), cc, airports: a.split(" ") }));
   const countryOf = (s) => COUNTRIES[norm(s)] || null;
 
@@ -304,7 +315,14 @@
     return /\b(flights?|fly|airfare|plane|tickets? to|airline)\b/i.test(p) || / se .+ (?:flight|ticket)/i.test(p);
   }
 
+  // a flight request even without the word "flight": two places, or a country/region/group as the destination
+  function looksLikeFlight(p) {
+    if (isFlightPrompt(p)) return true;
+    const x = parseFlight(p);
+    const place = (q) => !!q && (!!regionOf(q) || !!countryOf(q) || !!groupOf(q) || known().includes(q) || /^[a-z]{3}$/.test(q));
+    return (place(x.from) && place(x.to)) || (place(x.from) && x.explore && /\b(anywhere|everywhere|kahin|any ?where|abroad|visa)\b/i.test(p)) || (!!x.to && (!!countryOf(x.to) || !!groupOf(x.to)) && !!x.from);
+  }
   const searchQuery = (prompt) => productWords(prompt).join(" ");
-  root.RackrAsk = { parseDates, regionOf, countryOf, groupOf, norm, GEO, AIRPORTS_IN, REGIONS, INTL, visaOf, parseFlight, parseShop, isFlightPrompt, monthIdx, localShop, productWords, searchQuery };
+  root.RackrAsk = { parseDates, regionOf, countryOf, groupOf, norm, GEO, AIRPORTS_IN, REGIONS, INTL, visaOf, parseFlight, parseShop, isFlightPrompt, looksLikeFlight, monthIdx, localShop, productWords, searchQuery };
   if (typeof module !== "undefined") module.exports = root.RackrAsk;
 })(typeof globalThis !== "undefined" ? globalThis : this);

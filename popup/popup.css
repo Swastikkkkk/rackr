@@ -75,3 +75,5 @@ body.fly #f,body.fly #stats,body.fly #spark,body.fly #presets{display:none!impor
 .ai[open]{gap:10px}.ai summary{font-size:13px;font-weight:600;cursor:pointer;list-style:none}
 .ai summary span{font-weight:500;color:var(--mute);margin-left:6px}
 .ai .primary.sm{align-self:flex-end;margin-top:4px}
+
+.upd{display:block;margin:-4px 0 10px;padding:9px 12px;border-radius:12px;background:#1d1d1f;color:#fff;font-size:12.5px;font-weight:600;text-decoration:none;text-align:center}
