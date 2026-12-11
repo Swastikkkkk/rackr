@@ -14,21 +14,12 @@
   // ---------- flights ----------
   function parseFlight(prompt, now = new Date()) {
     // typos: "delhi o china", "delhi 2 goa", "delhi too goa" mean "to"
-    const t = clean(prompt).replace(/ (?:o|2|too|t0) (?=[a-z])/g, " to ").replace(/\b(?:all |every |any )?(?:the )?airports?\b/g, " ").replace(/\s+/g, " ");
+    const t = clean(prompt).replace(/ (?:o|2|too|t0) (?!(?:days?|nights?|weeks?|months?|adults?|people|persons?|pax|din|raat|hafte?|log)\b)(?=[a-z])/g, " to ").replace(/\b(?:all |every |any )?(?:the )?airports?\b/g, " ").replace(/\s+/g, " ");
     const out = { kind: "flight", from: "", to: "", months: [], directOnly: /\b(direct|non ?stop|nonstop)\b/.test(t), weekends: /\bweekends?\b/.test(t), maxPrice: null, top: 15 };
 
-    // "from delhi to goa", "delhi to goa", "delhi se goa", "goa from delhi"
-    const STOP = "(?= in | on | during | between | for | under | below | within | next | this | throughout | anytime | any time | cheapest | sabse | direct | non| weekend| around | before | after | by | and | return| round| both| aana| flight| ticket| on dates| on date| dates| date| either| jan| feb| mar| apr| may| jun| jul| aug| sep| oct| nov| dec| \\d|,|\\.| $)";
-    let m = t.match(new RegExp(`from (.+?) to (.+?)${STOP}`)) || t.match(new RegExp(`(?:flights?|tickets?|fly|cheapest|sabse sasta|sasti) (?:from )?(.+?) (?:to|se) (.+?)${STOP}`)) || t.match(new RegExp(` ([a-z .]+?) (?:to|se) ([a-z .]+?)${STOP}`));
-    if (m) {
-      // "delhi se goa" means from delhi to goa; strip filler words
-      const strip = (s) => s.replace(/\b(a|the|flight|flights|ticket|tickets|cheapest|cheap|find|me|show|search|sabse|sasta|sasti|le|ka|ki|ke|tak|jaane|jana|wala|wali|round|trip|return|one|way|oneway)\b/g, " ").replace(/\s+/g, " ").trim();
-      out.from = strip(m[1]);
-      out.to = strip(m[2]);
-    } else {
-      const toOnly = t.match(new RegExp(` to ([a-z .]+?)${STOP}`));
-      if (toOnly) out.to = toOnly[1].trim();
-    }
+    // route: understands "from X to Y", "X to Y", "to Y from X", "Y from X", "X se Y", "Y jaana hai X se", "X -> Y", "X Y"
+    const r = parseRoute(t);
+    out.from = r.from; out.to = r.to;
 
     // dates
     const y = now.getFullYear(), mo = now.getMonth();
@@ -70,15 +61,96 @@
     const price = t.match(/(?:under|below|less than|within|max|upto|up to) (?:rs )?([\d,]+k?)/);
     if (price) out.maxPrice = NUM(price[1]);
     out.roundTrip = /\b(to and fro|and back|return|round ?trip|both ways|aana jaana|aana-jaana|up and down|back and forth|two ways?)\b/.test(t);
-    const stay = t.match(/(\d{1,2})\s*(?:days?|nights?|din|raat)\b/);
-    out.stay = stay ? Math.max(1, Math.min(30, +stay[1])) : 7;
+    const W = { a: 1, one: 1, two: 2, three: 3 };
+    const stay = t.match(/(\d{1,2})\s*(?:days?|nights?|din|raat)\b/), wk = t.match(/\b(a|one|two|three|\d) (?:weeks?|hafte?)\b/);
+    out.stay = stay ? Math.max(1, Math.min(30, +stay[1])) : wk ? Math.min(30, 7 * (W[wk[1]] || +wk[1])) : 7;
     const top = t.match(/\btop (\d{1,2})\b/);
     if (top) out.top = +top[1];
     return out;
   }
 
+  // ---------- understanding where from / where to ----------
+  // words that are never part of a place name
+  const NOISE = new Set("i im i'm we want wanna need to go going travel travelling traveling fly flying flights flight ticket tickets airfare fare fares plane book booking find search show me get give list cheapest cheap cheaper lowest low best budget sasta sasti sabse saste wala wali the a an please pls plz what whats what's is are can you tell way ways option options deal deals for my trip one way oneway round return airport airports all any every some hai ha hain jana jaana jaane jaani karna krna chahiye chahta chahti mujhe muje humko hume ke ki ka ko le lena dikhao batao bata kitna kitne mein me main hoon and also ever in at of on by or".split(" "));
+  const CITY_NAMES = ["delhi","new delhi","dilli","noida","ghaziabad","gurgaon","gurugram","mumbai","bombay","navi mumbai","bengaluru","bangalore","chennai","madras","kolkata","calcutta","hyderabad","goa","mopa","pune","ahmedabad","jaipur","kochi","cochin","trivandrum","thiruvananthapuram","lucknow","patna","guwahati","chandigarh","srinagar","leh","ladakh","varanasi","banaras","amritsar","bhubaneswar","bagdogra","siliguri","udaipur","indore","nagpur","vizag","visakhapatnam","coimbatore","mangalore","mangaluru","dehradun","port blair","andaman","raipur","bhopal","dubai","abu dhabi","sharjah","doha","singapore","bangkok","kuala lumpur","bali","denpasar","colombo","kathmandu","maldives","male","phuket","london","new york","nyc","paris","tokyo","osaka","san francisco","toronto","vancouver","sydney","melbourne","istanbul","frankfurt","munich","zurich","amsterdam","rome","milan","madrid","barcelona","hong kong","shanghai","beijing","guangzhou","shenzhen","chengdu","seoul","hanoi","ho chi minh city","da nang","manila","jakarta","riyadh","jeddah","muscat","bahrain","kuwait","cairo","nairobi","johannesburg","los angeles","chicago","boston","seattle","dallas","houston","washington","auckland","tbilisi","baku","almaty","tashkent","moscow"];
+  let KNOWN = null;
+  const known = () => KNOWN || (KNOWN = [...new Set([...CITY_NAMES, ...Object.keys(REGIONS), ...Object.keys(COUNTRIES), ...AIRPORTS_IN.map((a) => a.city.toLowerCase())])].filter((k) => k.length > 2).sort((a, b) => b.length - a.length));
+  const lev = (a, b) => { if (Math.abs(a.length - b.length) > 2) return 9; const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
+  // "chaina" -> china, "banglore" -> bangalore, "dubaii" -> dubai; IATA codes and unknown names pass through
+  function fix(place) {
+    const p = String(place || "").trim();
+    if (!p || /^[a-z]{3}$/.test(p) || known().includes(p)) return p;
+    let best = null, bd = 9;
+    for (const k of known()) { const d = lev(p, k); const lim = p.length >= 7 ? 2 : p.length >= 4 ? 1 : 0; if (d <= lim && d < bd) { best = k; bd = d; } }
+    return best || p;
+  }
+  const clip = (s) => {
+    const w = String(s || "").replace(/[^a-z&. ]/g, " ").split(/\s+/).filter(Boolean);
+    while (w.length && NOISE.has(w[0])) w.shift();
+    while (w.length && NOISE.has(w[w.length - 1])) w.pop();
+    return w.filter((x, i) => !(NOISE.has(x) && (i === 0 || i === w.length - 1))).join(" ").trim();
+  };
+  // keep only the part that looks like a place: drop leading/trailing chatter like "i want to go"
+  const tail = (s) => { s = clip(s); const k = known().find((n) => s === n || s.endsWith(" " + n)); return k && s !== k && s.split(" ").length > k.split(" ").length + 1 ? k : s; };
+  const head = (s) => { s = clip(s); const k = known().find((n) => s === n || s.startsWith(n + " ")); return k && s !== k && s.split(" ").length > k.split(" ").length + 1 ? k : s; };
+  function parseRoute(t0) {
+    // cut dates, prices and trip words so they never stick to a place name
+    const MON = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*";
+    const DAY = "\\d{1,2}(?:st|nd|rd|th)?";
+    let t = (" " + t0 + " ")
+      .replace(/\s*(?:->|→|=>|➡️?|⟶|—|–)\s*/g, " to ")
+      // dates: "22 or 23 jan", "5th march", "jan 22", "between feb and april", "in jan", "next month", "kal"
+      .replace(new RegExp(`\\b(?:on |for |by )?${DAY}(?:\\s*(?:,|or|and|&|to|till|-)\\s*${DAY})*\\s+(?:of\\s+)?${MON}(?:,?\\s*\\d{4})?\\b`, "g"), " ")
+      .replace(new RegExp(`\\b(?:on |for |by )?${MON}\\s+${DAY}(?:\\s*(?:,|or|and|&|to|till|-)\\s*${DAY})*(?:,?\\s*\\d{4})?\\b`, "g"), " ")
+      .replace(new RegExp(`\\b(?:between|from) ${MON} (?:and|to|till|until) ${MON}\\b`, "g"), " ")
+      .replace(new RegExp(`\\b(?:in|during|for|on|by|before|after|around|till|until)? ?(?:the )?(?:month of )?${MON}\\b`, "g"), " ")
+      .replace(/\b(?:next|this|coming) (?:week|month|year|weekend)\b|\b(?:next|within) \d{1,2} (?:months?|weeks?|days?)\b/g, " ")
+      .replace(/\b(?:today|tomorrow|day after tomorrow|tonight|kal|aaj|parso|parson)\b/g, " ")
+      .replace(/\b\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}\b/g, " ")
+      .replace(/\b(?:under|below|less than|within|max|upto|up to|budget|cheaper than) (?:rs )?[\d,]+k?\b/g, " ")
+      .replace(/\b(?:and back|to and fro|both ways|round ?trip|return(?: trip)?|aana jaana|up and down|back and forth)\b/g, " ")
+      .replace(/\b(?:for )?(?:a|one|two|three|\d{1,2}) (?:days?|nights?|weeks?|din|raat|hafte?)\b/g, " ")
+      .replace(/\b(?:direct|non ?stop|nonstop|weekends?|top \d{1,2})\b/g, " ")
+      // "anywhere", "abroad", "visa free countries": not places, handled as explore/scope/visa
+      .replace(/\b(?:anywhere|everywhere|any ?where|any ?place|kahin bhi|kahi bhi|kahin|somewhere|any destination|abroad|overseas|international|foreign|videsh|outside (?:india|the country|my country)|domestic|inside india|within india|visa[- ]?free|no visa|without (?:a )?visa|visa on arrival|countries|country|destinations?|places?|on this (?:site|website))\b/g, " ")
+      .replace(/\s+/g, " ");
+    let m, from = "", to = "";
+    if ((m = t.match(/\bfrom (.+?) to (.+?)$/)) && clip(m[2])) { from = head(m[1]); to = head(m[2]); }
+    else if ((m = t.match(/^\s*(?:.*\s)?from (.+?)\s*$/)) && !/ to /.test(m[1]) && !t.slice(0, t.lastIndexOf(" from ")).replace(/\s/g, "")) { from = head(m[1]); }
+    else if ((m = t.match(/^(.+?) to\s*$/)) || (m = t.match(/^\s*(.+?) from\s*$/))) { from = tail(m[1]); }
+    else if ((m = t.match(/\bfrom (.+?)\s*$/)) && !clip(t.slice(0, t.indexOf(" from "))) ) { from = head(m[1]); }
+    else if ((m = t.match(/\bto (.+?) from (.+?)$/))) { to = tail(m[1]); from = head(m[2]); }
+    else if ((m = t.match(/^(.+?) from (.+?)$/)) && !/ to /.test(m[1])) { to = tail(m[1]); from = head(m[2]); }
+    else if ((m = t.match(/^(.+?) se\s*$/)) || (m = t.match(/^(.+?) se (.+?)$/))) {
+      m[2] = m[2] || "";
+      const a = clip(m[1]), b = clip(m[2]);
+      // "china jana hai india se": se at the very end means the second-to-last place is the origin
+      if (!b) { const parts = a.split(" "); const k = known().filter((n) => a.includes(n)); if (k.length >= 2) { const pos = k.map((n) => [n, a.lastIndexOf(n)]).sort((x, y) => x[1] - y[1]); to = pos[0][0]; from = pos[pos.length - 1][0]; } else from = parts.pop() || ""; }
+      else { from = tail(a); to = head(b); }
+    }
+    else if ((m = t.match(/^(.+) to (.+?)$/))) { from = tail(m[1]); to = head(m[2]); }
+    else if ((m = t.match(/\bto (.+?)$/))) { to = head(m[1]); }
+    if (!from && !to) {
+      // no connector at all: "flight chennai singapore" -> first known place is from, second is to
+      const c = clip(t);
+      const hits = [];
+      let rest = " " + c + " ";
+      for (const k of known()) { const i = rest.indexOf(" " + k + " "); if (i > -1) { hits.push([k, i]); rest = rest.slice(0, i) + " " + "#".repeat(k.length) + " " + rest.slice(i + k.length + 2); } }
+      hits.sort((a, b) => a[1] - b[1]);
+      if (hits.length >= 2) { from = hits[0][0]; to = hits[1][0]; }
+      else if (hits.length === 1) to = hits[0][0];
+    }
+    return { from: fix(clip(from)), to: fix(clip(to)) };
+  }
+
   function parseDates(t, now) {
     const found = [];
+    const day = (n) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
+    if (/\b(today|aaj|tonight)\b/.test(t)) found.push(day(0));
+    if (/\bday after tomorrow\b|\bparso[n]?\b/.test(t)) found.push(day(2));
+    else if (/\b(tomorrow|kal)\b/.test(t)) found.push(day(1));
+    const wk = t.match(/\b(this|next|coming) weekend\b/);
+    if (wk) { const toSat = (6 - now.getDay() + 7) % 7 || 7; const sat = toSat + (wk[1] === "next" && toSat < 7 ? 7 : 0); found.push(day(sat - (now.getDay() === 6 && wk[1] === "this" ? 7 : 0)), day(sat + 1 - (now.getDay() === 6 && wk[1] === "this" ? 7 : 0))); }
     const yearOf = (y, m, d) => { if (y) return +(y.length === 2 ? "20" + y : y); const cand = new Date(now.getFullYear(), m, d); return cand < new Date(now.getFullYear(), now.getMonth(), now.getDate()) ? now.getFullYear() + 1 : now.getFullYear(); };
     const M = "(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*";
     const D = "(\\d{1,2})(?:st|nd|rd|th)?";
@@ -120,13 +192,14 @@
   const REGIONS = {
     "gulf": ["DXB", "AUH", "DOH", "SHJ", "BAH", "KWI", "MCT"], "middle east": ["DXB", "AUH", "DOH", "SHJ", "BAH", "KWI", "MCT"],
     "southeast asia": ["BKK", "DMK", "SIN", "KUL", "DPS", "HKT", "SGN", "HAN"],
+    "europe": ["LHR", "CDG", "FRA", "AMS", "FCO", "MAD", "BCN", "MUC", "ZRH", "IST", "VIE", "ATH"],
   };
   const ALL_IN = AIRPORTS_IN.map((a) => a.code);
   for (const k of ["india", "all india", "whole india", "full india", "entire india", "pura india", "poora india", "anywhere in india"]) REGIONS[k] = ALL_IN;
   for (const [k, st] of Object.entries(ZONES)) { REGIONS[k] = inStates(st); REGIONS[k.replace(" india", "")] = REGIONS[k]; }
   REGIONS["north east india"] = REGIONS["northeast india"]; REGIONS["north east"] = REGIONS["northeast india"];
   for (const st of new Set(AIRPORTS_IN.map((a) => a.state))) REGIONS[st.toLowerCase()] = inStates([st]);
-  Object.assign(REGIONS, { "delhi ncr": inStates(["Delhi NCR"]), "ncr": inStates(["Delhi NCR"]), "up": inStates(["Uttar Pradesh"]), "j&k": inStates(["Jammu and Kashmir"]), "kashmir": inStates(["Jammu and Kashmir"]), "himachal": inStates(["Himachal Pradesh"]), "mp": inStates(["Madhya Pradesh"]), "tn": inStates(["Tamil Nadu"]), "ap": inStates(["Andhra Pradesh"]), "bengal": inStates(["West Bengal"]) });
+  Object.assign(REGIONS, { "noida": inStates(["Delhi NCR"]), "gurgaon": inStates(["Delhi NCR"]), "gurugram": inStates(["Delhi NCR"]), "ghaziabad": inStates(["Delhi NCR"]), "faridabad": inStates(["Delhi NCR"]), "mumbai": ["BOM", "NMI"], "bombay": ["BOM", "NMI"], "navi mumbai": ["NMI", "BOM"], "delhi ncr": inStates(["Delhi NCR"]), "ncr": inStates(["Delhi NCR"]), "up": inStates(["Uttar Pradesh"]), "j&k": inStates(["Jammu and Kashmir"]), "kashmir": inStates(["Jammu and Kashmir"]), "himachal": inStates(["Himachal Pradesh"]), "mp": inStates(["Madhya Pradesh"]), "tn": inStates(["Tamil Nadu"]), "ap": inStates(["Andhra Pradesh"]), "bengal": inStates(["West Bengal"]) });
   const INTL = new Set(["DEL", "DXN", "ATQ", "IXC", "JAI", "LKO", "VNS", "SXR", "BOM", "BLR", "MAA", "HYD", "COK", "TRV", "CCU", "AMD", "GOI", "GOX", "PNQ", "CJB", "IXE", "CCJ", "TRZ", "BBI", "GAU", "IXB", "NAG", "GAY", "IXA", "VTZ"]);
   // entry without a prior visa for Indian passports (Henley data via Business Today, Jul 2026); always check before travel
   const VISA = {};

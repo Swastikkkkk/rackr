@@ -750,7 +750,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     showSheet();
     // 1) instant, exact: flights on Skyscanner, and price/discount ranking on any store
     const quick = !FLY.ok() && !A.isFlightPrompt(prompt) ? A.localShop(prompt) : null;
-    const flightHere = FLY.ok() && (A.isFlightPrompt(prompt) || / (?:to|se|o|2) /i.test(` ${prompt} `) || /cheap|sasta|anywhere|everywhere|kahin/i.test(prompt));
+    const flightHere = FLY.ok() && (A.isFlightPrompt(prompt) || / (?:to|se|o|2|from) /i.test(` ${prompt} `) || /cheap|sasta|anywhere|everywhere|kahin|->|→/i.test(prompt) || (() => { const x = A.parseFlight(prompt); return !!(x.from || x.to); })());
     if (quick && !S.deep) S.products = fresh();
     if (!flightHere && !(quick && current().length)) {
       // 2) anything else: the AI agent
