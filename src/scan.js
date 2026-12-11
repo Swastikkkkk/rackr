@@ -24,7 +24,7 @@
 @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(29,29,31,.12)}}
 .fl{grid-column:1/-1;display:flex;flex-direction:column;gap:14px}
 .route{display:flex;align-items:baseline;gap:8px;font-size:20px;font-weight:700;letter-spacing:-.02em}
-.cities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.city{display:flex;flex-direction:column;gap:6px;padding:12px 12px 10px;border-radius:14px;background:#fff;border:1px solid #ececf0;text-align:left;cursor:pointer;transition:border-color .15s,transform .15s;min-width:0}.city:hover{border-color:#c7c7cc;transform:translateY(-1px)}.city .t{display:flex;justify-content:space-between;align-items:baseline;gap:6px}.city b{font-size:14px;font-weight:600;color:#1d1d1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.city strong{font-size:14px;font-weight:700;color:#1d1d1f;white-space:nowrap}.city span{font-size:11.5px;color:#86868b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.city i{display:block;height:3px;border-radius:2px;background:#ececf0;overflow:hidden}.city i::after{content:"";display:block;height:100%;width:var(--w);background:#1d1d1f;border-radius:2px}.city.top{background:#1d1d1f;border-color:#1d1d1f}.city.top b,.city.top strong{color:#fff}.city.top span{color:#a1a1a6}.city.top i{background:#3a3a3c}.city.top i::after{background:#fff}.sec{font-size:13px;font-weight:600;color:#1d1d1f;display:flex;justify-content:space-between;align-items:baseline}.sec small{font-weight:500;color:#86868b;font-size:12px}.route small{font-size:13px;font-weight:500;color:#86868b;letter-spacing:0}
+.cities{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:292px;overflow:auto;padding:1px 2px 1px 1px;scrollbar-width:thin}.cities.one .city span{display:none}.pickc{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;background:#1d1d1f;color:#fff;text-decoration:none}.pickc small{display:block;font-size:11px;color:#a1a1a6;font-weight:600;letter-spacing:.02em;text-transform:uppercase;margin-bottom:3px}.pickc b{font-size:16px;font-weight:700;display:block}.pickc span{font-size:12px;color:#c7c7cc}.pickc strong{font-size:20px;font-weight:700;white-space:nowrap}.city{display:flex;flex-direction:column;gap:5px;padding:9px 10px 8px;border-radius:14px;background:#fff;border:1px solid #ececf0;text-align:left;cursor:pointer;transition:border-color .15s,transform .15s;min-width:0}.city:hover{border-color:#c7c7cc;transform:translateY(-1px)}.city .t{display:flex;flex-direction:column;gap:1px}.city b{font-size:13px;font-weight:600;color:#1d1d1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.city strong{font-size:12.5px;font-weight:600;color:#3a3a3c;white-space:nowrap}.city span{font-size:11.5px;color:#86868b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.city i{display:block;height:3px;border-radius:2px;background:#ececf0;overflow:hidden}.city i::after{content:"";display:block;height:100%;width:var(--w);background:#1d1d1f;border-radius:2px}.city.top{background:#1d1d1f;border-color:#1d1d1f}.city.top b,.city.top strong{color:#fff}.city.top span{color:#a1a1a6}.city.top i{background:#3a3a3c}.city.top i::after{background:#fff}.sec{font-size:13px;font-weight:600;color:#1d1d1f;display:flex;justify-content:space-between;align-items:baseline}.sec small{font-weight:500;color:#86868b;font-size:12px}.route small{font-size:13px;font-weight:500;color:#86868b;letter-spacing:0}
 .months{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-items:end;height:92px}
 .months div{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;font-size:10px;color:#86868b}
 .months i{display:block;width:100%;border-radius:4px 4px 2px 2px;background:#e3e3e8;min-height:3px}
@@ -898,6 +898,16 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     const top = liveRows[liveRows.length - 1].d;
     const fromEl = list.parentElement && list.parentElement.querySelector(".route small.from");
     if (fromEl) fromEl.textContent = `from ${cur(top.live)} live`;
+    const pk = list.parentElement && list.parentElement.querySelector("[data-pick]");
+    if (pk) {
+      const rt1 = top.route || { from: r.from, to: r.to };
+      const f3 = (x) => x.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+      pk.href = FLY.link(r, top);
+      pk.querySelector("small").textContent = "Cheapest, checked live";
+      pk.querySelector("b").textContent = `${rt1.from.name} → ${rt1.to.name}`;
+      pk.querySelector("span").textContent = [top.ret ? `${f3(top.date)} → ${f3(top.ret)}` : f3(top.date), top.direct ? "Direct" : "1+ stops"].join(" · ");
+      pk.querySelector("strong").textContent = cur(top.live);
+    }
     const off = liveRows.filter(({ d }) => d.live > d.price * 1.3);
     if (off.length && !list.parentElement.querySelector(".stale")) {
       const p = document.createElement("p"); p.className = "hint stale";
@@ -1083,13 +1093,26 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     sm.className = "from";
     head.appendChild(sm);
     wrap.appendChild(head);
+    if (r.cities && r.cities.length > 1 && r.best[0]) {
+      // the answer first: cheapest date on the cheapest route
+      const b0 = r.best[0], rt0 = b0.route || { from: r.from, to: r.to };
+      const pick = document.createElement("a");
+      pick.className = "pickc"; pick.href = FLY.link(r, b0); pick.target = "_blank"; pick.rel = "noopener";
+      pick.innerHTML = "<div><small>Cheapest found</small><b></b><span></span></div><strong></strong>";
+      pick.querySelector("b").textContent = `${rt0.from.name} → ${rt0.to.name}`;
+      const f2 = (x) => x.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+      pick.querySelector("span").textContent = [b0.ret ? `${f2(b0.date)} → ${f2(b0.ret)}` : f2(b0.date), b0.direct ? "Direct" : "1+ stops"].join(" · ");
+      pick.querySelector("strong").textContent = cur(b0.price);
+      pick.dataset.pick = "1";
+      wrap.appendChild(pick);
+    }
     if (r.cities && r.cities.length > 1) {
       // every destination city in the country, cheapest first; tap one for its own cheapest dates
       const sec = document.createElement("div"); sec.className = "sec";
       sec.innerHTML = "<span></span><small></small>";
       sec.firstChild.textContent = `All ${r.cities.length} destinations in ${r.to.country ? r.to.country.name : r.to.name}`;
-      sec.lastChild.textContent = "tap for dates";
-      const box = document.createElement("div"); box.className = "cities";
+      sec.lastChild.textContent = "one-way fares · tap for dates";
+      const box = document.createElement("div"); box.className = "cities" + (new Set(r.cities.map((x) => x.origin.code)).size === 1 ? " one" : "");
       const lo = r.cities[0].price, hi = Math.max(lo + 1, ...r.cities.map((x) => x.price));
       r.cities.forEach((x, i) => {
         const a = document.createElement("button");
@@ -1097,7 +1120,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         a.innerHTML = `<div class="t"><b></b><strong></strong></div><span></span><i></i>`;
         a.querySelector("b").textContent = x.city;
         a.querySelector("strong").textContent = cur(x.price);
-        a.querySelector("span").textContent = `from ${x.origin.name} · one-way`;
+        a.querySelector("span").textContent = `from ${x.origin.name}`;
         a.querySelector("i").style.setProperty("--w", `${Math.round(100 - ((x.price - lo) / (hi - lo)) * 85)}%`);
         a.title = `${x.origin.name} → ${x.city}: ${cur(x.price)} (recent fare)`;
         a.addEventListener("click", () => ask(`${x.origin.name} to ${x.city}${r.intent.roundTrip ? ` return ${r.intent.stay} nights` : ""}`, { intent: { ...r.intent, from: x.origin.code, to: x.city, dates: undefined, blocked: undefined, partialOk: undefined, capped: undefined }, confirmed: true }));
