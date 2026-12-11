@@ -127,6 +127,11 @@
       .replace(/\b(?:and back|to and fro|both ways|round ?trip|return(?: trip)?|aana jaana|up and down|back and forth)\b/g, " ")
       .replace(/\b(?:for )?(?:a|one|two|three|\d{1,2}) (?:days?|nights?|weeks?|din|raat|hafte?)\b/g, " ")
       .replace(/\b(?:direct|non ?stop|nonstop|weekends?|top \d{1,2})\b/g, " ")
+      // passengers and cabin
+      .replace(/\b(?:for )?(?:\d|one|two|three|four|five|six|a|an|ek|do|teen|char) (?:adults?|people|persons?|pax|travell?ers?|log|passengers?|kids?|child(?:ren)?|bachch?[ea]s?|infants?|bab(?:y|ies)|toddlers?)\b/g, " ")
+      .replace(/\b(?:with|and) (?:my )?(?:wife|husband|partner|gf|bf|girlfriend|boyfriend|family|friends?|parents|kids?)\b|\b(?:me and my \w+|couple|of us)\b/g, " ")
+      .replace(/\b(?:in )?(?:premium economy|economy|business|first)(?: class)?\b/g, " ")
+      .replace(/\b(?:trip|getaway|break|plan|pe)\b/g, " ")
       // "anywhere", "abroad", "visa free countries": not places, handled as explore/scope/visa
       .replace(/\b(?:anywhere|everywhere|any ?where|any ?place|kahin bhi|kahi bhi|kahin|somewhere|any destination|abroad|overseas|international|foreign|videsh|outside (?:india|the country|my country)|domestic|inside india|within india|visa[- ]?free|no visa|without (?:a )?visa|visa on arrival|countries|country|destinations?|places?|on this (?:site|website))\b/g, " ")
       .replace(/\s+/g, " ");

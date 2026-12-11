@@ -1237,7 +1237,15 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       pick.querySelector("span").textContent = [b0.ret ? `${f2(b0.date)} → ${f2(b0.ret)}` : f2(b0.date), b0.direct ? "Direct" : "1+ stops"].join(" · ");
       pick.querySelector("strong").textContent = cur(b0.price);
       pick.dataset.pick = "1";
+      pick.querySelector("small").textContent = "Cheapest date found";
       wrap.appendChild(pick);
+      const c0 = r.cities[0];
+      if (c0 && c0.price < b0.price * 0.95 && c0.city !== rt0.to.name) {
+        // the grid's cheapest city had no matching calendar dates: say so instead of hiding it
+        const h = document.createElement("p"); h.className = "hint";
+        h.textContent = `${c0.city} showed ${cur(c0.price)} in recent fares, but Skyscanner's calendar had no matching dates for it. Tap ${c0.city} below to check it.`;
+        wrap.appendChild(h);
+      }
     }
     if (r.cities && r.cities.length > 1) {
       // every destination city in the country, cheapest first; tap one for its own cheapest dates
