@@ -449,7 +449,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const out = (block.results || []).filter((x) => x.type === "LOCATION" && x.content && x.content.flightQuotes && x.content.flightQuotes.cheapest).map((x) => {
         const l = x.content.location, q = x.content.flightQuotes;
         const sky = String(l.skyCode || "");
-        const code = l.type === "Nation" ? sky.toLowerCase() : sky.length === 4 ? (sky[0] === "C" ? sky.slice(1) : sky.slice(0, 3)) : sky; // CSHA -> SHA, HKGA -> HKG
+        const code = l.type === "Nation" ? sky.toLowerCase() : sky; // city code like CSHA / CIXA; turned into a calendar code by cityCode()
         return { city: l.name, code, geo: l.id, nation: l.type === "Nation", continent: l.continent && l.continent.code, cheapest: q.cheapest && q.cheapest.rawPrice, direct: q.direct && q.direct.rawPrice };
       });
       return FLY.cache(ck, out);
@@ -470,6 +470,13 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
           return { kind: "country", ctry: { name: h.PlaceName, cc: h.PlaceId.toLowerCase(), geo: h.GeoId, airports: [] } };
       }
       return { kind: "airports", list: await FLY.places(q, c) };
+    },
+    // Skyscanner city code (CSHA, CIXA) -> code its calendar and links accept: the city itself if it has several airports, else its airport
+    async cityCode(c, name, sky) {
+      const list = await FLY.get(`/g/autosuggest-search/api/v1/search-flight/${c.market}/${c.locale}/${encodeURIComponent(name)}`).catch(() => []);
+      const hits = (list || []).filter((h) => h.CityId === sky);
+      if (hits.some((h) => h.PlaceId === sky)) return sky;
+      return hits[0] ? hits[0].PlaceId : sky;
     },
     async countryGeo(c, ctry) {
       if (ctry.geo) return ctry.geo;
@@ -699,7 +706,8 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       for (const f of found) {
         if (pairs.length >= 3) break;
         if (pairs.some(([o, t]) => o.code === f.origin.code && t.code === f.code)) continue;
-        pairs.push([f.origin, { id: f.code, code: f.code, name: f.city }]);
+        const cc = await FLY.cityCode(c, f.city, f.code);
+        pairs.push([f.origin, { id: cc, code: cc, name: f.city }]);
       }
       if (!pairs.length) throw new Error(`No fares from ${froms.length > 1 ? "any of those " + froms.length + " airports" : froms[0].name} to ${label} right now. Try another month.`);
       return { pairs, cities: cities.slice(0, 100), label };
@@ -778,10 +786,10 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const iso = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
       const dmy = (x) => `${String(x.getDate()).padStart(2, "0")}/${String(x.getMonth() + 1).padStart(2, "0")}/${x.getFullYear()}`;
       const pax = (it.adults || 1) + (it.children || 0);
-      const g = `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${rt.from.code} to ${rt.to.code} on ${iso(d.date)}${d.ret ? ` returning ${iso(d.ret)}` : " one way"}${pax > 1 ? ` for ${pax} passengers` : ""}${it.cabin && it.cabin !== "economy" ? ` ${it.cabin} class` : ""}`)}`;
+      const g = `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${rt.from.name || rt.from.code} to ${rt.to.name || rt.to.code} on ${iso(d.date)}${d.ret ? ` returning ${iso(d.ret)}` : " one way"}${pax > 1 ? ` for ${pax} passengers` : ""}${it.cabin && it.cabin !== "economy" ? ` ${it.cabin} class` : ""}`)}`;
       const cab = { premiumeconomy: "PE", business: "B", first: "F" }[it.cabin] || "E";
       const m = `https://www.makemytrip.com/flight/search?itinerary=${rt.from.code}-${rt.to.code}-${dmy(d.date)}${d.ret ? `_${rt.to.code}-${rt.from.code}-${dmy(d.ret)}` : ""}&tripType=${d.ret ? "R" : "O"}&paxType=A-${it.adults || 1}_C-${it.children || 0}_I-${it.infants || 0}&intl=true&cabinClass=${cab}`;
-      return { google: g, mmt: m };
+      return { google: g, mmt: /^[A-Z]{3}$/.test(rt.from.code) && /^[A-Z]{3}$/.test(rt.to.code) ? m : null };
     },
   };
   const C = (code, name, ...alias) => [code, name, alias];
@@ -1207,7 +1215,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const b0 = r.best[0], cmp = FLY.compare(r, b0), rt0 = b0.route || { from: r.from, to: r.to };
       const acts = document.createElement("div"); acts.className = "acts";
       acts.innerHTML = '<span>Compare</span><a class="g" target="_blank" rel="noopener">Google Flights</a><a class="m" target="_blank" rel="noopener">MakeMyTrip</a><button type="button" class="w">Watch price</button>';
-      acts.querySelector(".g").href = cmp.google; acts.querySelector(".m").href = cmp.mmt;
+      acts.querySelector(".g").href = cmp.google; if (cmp.mmt) acts.querySelector(".m").href = cmp.mmt; else acts.querySelector(".m").remove();
       const wb = acts.querySelector(".w");
       wb.onclick = async () => {
         const mk = `${b0.date.getFullYear()}-${String(b0.date.getMonth() + 1).padStart(2, "0")}`;
