@@ -13,7 +13,8 @@
 
   // ---------- flights ----------
   function parseFlight(prompt, now = new Date()) {
-    const t = clean(prompt);
+    // typos: "delhi o china", "delhi 2 goa", "delhi too goa" mean "to"
+    const t = clean(prompt).replace(/ (?:o|2|too|t0) (?=[a-z])/g, " to ").replace(/\b(?:all |every |any )?(?:the )?airports?\b/g, " ").replace(/\s+/g, " ");
     const out = { kind: "flight", from: "", to: "", months: [], directOnly: /\b(direct|non ?stop|nonstop)\b/.test(t), weekends: /\bweekends?\b/.test(t), maxPrice: null, top: 15 };
 
     // "from delhi to goa", "delhi to goa", "delhi se goa", "goa from delhi"
@@ -122,7 +123,19 @@
   "Burundi,Cambodia,Cape Verde,Comoros,Djibouti,Ethiopia,Guinea-Bissau,Indonesia,Jordan,Laos,Madagascar,Maldives,Marshall Islands,Mongolia,Mozambique,Myanmar,Palau,Samoa,Sierra Leone,Sri Lanka,St. Lucia,Tanzania,Thailand,Timor-Leste,Tuvalu,Zimbabwe".split(",").forEach((c) => (VISA[c.toLowerCase()] = "Visa on arrival"));
   "Kenya,Seychelles,St. Kitts and Nevis".split(",").forEach((c) => (VISA[c.toLowerCase()] = "eTA"));
   const visaOf = (country) => VISA[String(country || "").toLowerCase().trim()] || null;
-  const regionOf = (s) => REGIONS[String(s || "").toLowerCase().replace(/\s+/g, " ").trim()] || null;
+  const norm = (s) => String(s || "").toLowerCase().replace(/\b(?:all|every|any|the)?\s*airports?\b|\ball\b/g, " ").replace(/\s+/g, " ").trim();
+  const regionOf = (s) => REGIONS[norm(s)] || null;
+  // countries people fly to: Skyscanner country code + main airports (hubs first)
+  const COUNTRIES = {};
+  [["china", "cn", "PVG PEK CAN CTU SZX"], ["japan", "jp", "NRT HND KIX"], ["thailand", "th", "BKK DMK HKT"], ["uae", "ae", "DXB AUH SHJ"], ["united arab emirates", "ae", "DXB AUH SHJ"],
+   ["usa", "us", "JFK EWR SFO LAX ORD"], ["america", "us", "JFK EWR SFO LAX ORD"], ["united states", "us", "JFK EWR SFO LAX ORD"], ["uk", "gb", "LHR LGW MAN"], ["united kingdom", "gb", "LHR LGW MAN"], ["england", "gb", "LHR LGW MAN"],
+   ["singapore", "sg", "SIN"], ["malaysia", "my", "KUL"], ["indonesia", "id", "DPS CGK"], ["vietnam", "vn", "SGN HAN DAD"], ["sri lanka", "lk", "CMB"], ["nepal", "np", "KTM"], ["maldives", "mv", "MLE"],
+   ["australia", "au", "SYD MEL BNE PER"], ["canada", "ca", "YYZ YVR"], ["germany", "de", "FRA MUC"], ["france", "fr", "CDG"], ["italy", "it", "FCO MXP"], ["spain", "es", "MAD BCN"], ["netherlands", "nl", "AMS"], ["switzerland", "ch", "ZRH GVA"],
+   ["saudi arabia", "sa", "JED RUH"], ["saudi", "sa", "JED RUH"], ["qatar", "qa", "DOH"], ["oman", "om", "MCT"], ["turkey", "tr", "IST SAW"], ["south korea", "kr", "ICN"], ["korea", "kr", "ICN"], ["hong kong", "hk", "HKG"], ["russia", "ru", "SVO DME"],
+   ["egypt", "eg", "CAI"], ["bhutan", "bt", "PBH"], ["bangladesh", "bd", "DAC"], ["philippines", "ph", "MNL"], ["kazakhstan", "kz", "ALA"], ["georgia", "ge", "TBS"], ["azerbaijan", "az", "GYD"], ["uzbekistan", "uz", "TAS"],
+   ["kenya", "ke", "NBO"], ["mauritius", "mu", "MRU"], ["new zealand", "nz", "AKL"], ["taiwan", "tw", "TPE"], ["cambodia", "kh", "PNH"], ["myanmar", "mm", "RGN"], ["greece", "gr", "ATH"], ["ireland", "ie", "DUB"], ["south africa", "za", "JNB CPT"]]
+    .forEach(([n, cc, a]) => (COUNTRIES[n] = { name: n.replace(/\b\w/g, (x) => x.toUpperCase()).replace(/^(Uae|Usa|Uk|Us)$/, (x) => x.toUpperCase()), cc, airports: a.split(" ") }));
+  const countryOf = (s) => COUNTRIES[norm(s)] || null;
 
   // ---------- shopping filters ----------
   function parseShop(prompt) {
@@ -173,6 +186,6 @@
   }
 
   const searchQuery = (prompt) => productWords(prompt).join(" ");
-  root.RackrAsk = { parseDates, regionOf, REGIONS, INTL, visaOf, parseFlight, parseShop, isFlightPrompt, monthIdx, localShop, productWords, searchQuery };
+  root.RackrAsk = { parseDates, regionOf, countryOf, norm, REGIONS, INTL, visaOf, parseFlight, parseShop, isFlightPrompt, monthIdx, localShop, productWords, searchQuery };
   if (typeof module !== "undefined") module.exports = root.RackrAsk;
 })(typeof globalThis !== "undefined" ? globalThis : this);

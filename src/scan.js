@@ -393,20 +393,25 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (known) return { id: known[0], code: known[0], name: known[1] };
       if (/^[a-z]{3,4}$/i.test(q) && q === q.toUpperCase()) { const nm = Object.values(CITIES).find((v) => v[0] === q); return { id: q, code: q, name: nm ? nm[1] : q }; }
       const list = await FLY.get(`/g/autosuggest-search/api/v1/search-flight/${c.market}/${c.locale}/${encodeURIComponent(q)}`);
-      // only accept a suggestion that actually matches what was typed (no "north india" -> Goa)
-      const key = q.toLowerCase().replace(/[^a-z]/g, "").slice(0, 4);
-      const hit = (list || []).find((h) => [h.PlaceName, h.CityName, h.PlaceId, h.IataCode, h.ResultingPhrase].some((v) => String(v || "").toLowerCase().replace(/[^a-z]/g, "").includes(key)));
+      // only accept a suggestion whose own name matches what was typed (no "north india" -> Amsterdam via "North Holland")
+      const n = (v) => String(v || "").toLowerCase().replace(/[^a-z]/g, "");
+      const key = n(q);
+      const hit = (list || []).find((h) => [h.PlaceName, h.CityName, h.IataCode, h.PlaceId].some((v) => n(v) && (n(v) === key || n(v).startsWith(key) || (key.length > 4 && key.startsWith(n(v))))))
+        || (list || []).find((h) => [h.PlaceName, h.CityName].some((v) => key.length >= 4 && n(v).slice(0, 4) === key.slice(0, 4))); // small typos like "dubay"
       if (!hit) throw new Error(`Couldn't find an airport for "${q}". Try a city or airport name.`);
       return { id: hit.PlaceId, code: hit.IataCode || hit.PlaceId, name: hit.CityName || hit.PlaceName || hit.PlaceId };
     },
     async places(q, c) {
-      const reg = globalThis.RackrAsk.regionOf(q);
+      const A = globalThis.RackrAsk;
+      const ctry = A.countryOf(q);
+      if (ctry) return ctry.airports.map((code) => ({ id: code, code, name: code, country: ctry }));
+      const reg = A.regionOf(q);
       if (reg) return Promise.all(reg.map((code) => FLY.place(code, c)));
       return [await FLY.place(q, c)];
     },
     // several origins/destinations (regions) or exact dates: cheapest per date across every route
-    async runMulti(intent, c, froms, tos, progress) {
-      const pairs = froms.flatMap((f) => tos.map((t) => [f, t])).filter(([f, t]) => f.code !== t.code).slice(0, 12);
+    async runMulti(intent, c, froms, tos, progress, given) {
+      const pairs = given || froms.flatMap((f) => tos.map((t) => [f, t])).filter(([f, t]) => f.code !== t.code).slice(0, 12);
       // stay gentle with Skyscanner: at most ~40 calendar requests per search
       if (pairs.length * intent.months.length > 40) { intent = { ...intent, months: intent.months.slice(0, Math.max(1, Math.floor(40 / pairs.length))), capped: true }; }
       const want = intent.dates ? new Set(intent.dates) : null;
@@ -432,8 +437,20 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (!intent.from) { const e = new Error("Which city or airport are you flying from?"); e.needFrom = true; throw e; }
       if (!intent.to) throw new Error('Tell me where to, e.g. "cheapest flight from Delhi to Goa this year".');
       progress("Finding airports…", 0.05);
-      const froms = await FLY.places(intent.from, c);
+      let froms = await FLY.places(intent.from, c);
       const tos = await FLY.places(intent.to, c);
+      // a whole country as destination: scout Skyscanner's country page from each origin, then check the cheapest routes across months
+      if (tos[0] && tos[0].country) {
+        const A = globalThis.RackrAsk, ctry = tos[0].country;
+        if (froms.length > 1) froms = froms.filter((o) => A.INTL.has(o.code)).slice(0, 8);
+        if (!froms.length) throw new Error(`None of those airports has international flights to ${ctry.name}.`);
+        const pairs = await FLY.scoutCountry(intent, c, froms, ctry, progress);
+        if (intent.roundTrip) { const r = await FLY.runReturn(intent, c, pairs[0][0], pairs[0][1], progress); return r; }
+        const r = await FLY.runMulti(intent, c, froms, tos, progress, pairs);
+        r.from.name = froms.length > 1 ? intent.from.replace(/\b\w/g, (x) => x.toUpperCase()) : froms[0].name;
+        r.to.name = ctry.name;
+        return r;
+      }
       if (!intent.roundTrip && (froms.length > 1 || tos.length > 1 || intent.dates)) return FLY.runMulti(intent, c, froms, tos, progress);
       const from = froms[0], to = tos[0];
       if (intent.roundTrip) return FLY.runReturn(intent, c, from, to, progress);
@@ -528,6 +545,31 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       dests.sort((a, b) => a.price - b.price);
       const label = origins.length > 1 ? intent.from.replace(/\b\w/g, (x) => x.toUpperCase()) : origins[0].name;
       return { origin: { name: label, multi: origins.length > 1, count: origins.length }, dests, currency: c.currency, intent, homeName, month: m0 };
+    },
+    // which origin -> city routes into a country are cheapest right now (Skyscanner's country view), max 3 pairs
+    async scoutCountry(intent, c, froms, ctry, progress) {
+      const yymm = (m) => m.slice(2, 4) + m.slice(5, 7);
+      const m0 = intent.monthSet ? intent.months[0] : null;
+      const q = `?adultsv2=1&cabinclass=economy&rtn=${intent.roundTrip ? 1 : 0}${m0 ? `&oym=${yymm(m0)}` : ""}`;
+      let done = 0;
+      const found = (await Promise.all(froms.map(async (o) => {
+        const r = await chrome.runtime.sendMessage({ type: "page:read", url: `${location.origin}/transport/flights/${o.code.toLowerCase()}/${ctry.cc}/${q}` }).catch(() => null);
+        progress(`Scouting ${ctry.name} from ${++done} of ${froms.length} airports…`, 0.05 + (done / froms.length) * 0.25);
+        if (r && r.blocked) { const e = new Error("Skyscanner wants to check you're human. Open the check, solve it, then ask again."); e.verify = location.origin + `/transport/flights/${o.code.toLowerCase()}/${ctry.cc}/`; throw e; }
+        const out = [];
+        for (const m of ((r && r.text) || "").matchAll(/\n([^\n]{2,40})\nFlights\n[^\n]*\n(Direct|1\+ stops)\n(?:₹|Rs\.?|INR|\$|£|€|AED)\s?([\d,.]+)/g))
+          if (!intent.directOnly || m[2] === "Direct") out.push({ origin: o, city: m[1].trim(), price: E.parseNumber(m[3]) });
+        return out;
+      }))).flat().sort((a, b) => a.price - b.price);
+      const pairs = [];
+      for (const f of found) {
+        if (pairs.length >= 3) break;
+        if (pairs.some(([o, t]) => o.code === f.origin.code && t.name === f.city)) continue;
+        try { pairs.push([f.origin, { ...(await FLY.place(f.city, c)), name: f.city }]); } catch {}
+      }
+      // country page unreadable: fall back to hub to hub
+      if (!pairs.length) for (const o of froms.slice(0, 3)) pairs.push([o, { id: ctry.airports[0], code: ctry.airports[0], name: ctry.airports[0] }]);
+      return pairs;
     },
     // cheapest fare per day for one direction across months: Map(dateKey -> {date, price, direct, airline, seen})
     async oneWay(c, a, b, months, intent, label, step, total) {
@@ -628,7 +670,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     showSheet();
     // 1) instant, exact: flights on Skyscanner, and price/discount ranking on any store
     const quick = !FLY.ok() && !A.isFlightPrompt(prompt) ? A.localShop(prompt) : null;
-    const flightHere = FLY.ok() && (A.isFlightPrompt(prompt) || / to | se /i.test(` ${prompt} `) || /cheap|sasta|anywhere|everywhere|kahin/i.test(prompt));
+    const flightHere = FLY.ok() && (A.isFlightPrompt(prompt) || / (?:to|se|o|2) /i.test(` ${prompt} `) || /cheap|sasta|anywhere|everywhere|kahin/i.test(prompt));
     if (quick && !S.deep) S.products = fresh();
     if (!flightHere && !(quick && current().length)) {
       // 2) anything else: the AI agent
@@ -644,7 +686,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         if (!(opts && opts.intent)) {
           progress("Understanding your request…", 0.3);
           const ai = await Promise.race([chrome.runtime.sendMessage({ type: "ai:parse", prompt }).catch(() => null), new Promise((r) => setTimeout(() => r(null), 4000))]);
-          intent = mergeAI(intent, ai);
+          intent = mergeAI(intent, ai, prompt);
         }
         if (!(opts && opts.confirmed)) { renderPlan(prompt, intent); progress("Check the search, then press Search", 1); return; }
         if (intent.explore) {
@@ -779,16 +821,18 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     if (cur0) cur0.txt = $(".status .txt").textContent;
   }
 
-  function mergeAI(it, ai) {
+  function mergeAI(it, ai, prompt = "") {
     if (!ai || typeof ai !== "object") return it;
     const n = { ...it };
     const str = (v) => (typeof v === "string" ? v.trim() : "");
-    if (!n.from && str(ai.from)) n.from = str(ai.from);
-    if (!n.to && str(ai.to) && !ai.anywhere) n.to = str(ai.to);
+    const A = globalThis.RackrAsk;
+    if (!n.from && str(ai.from)) n.from = A.norm(str(ai.from));
+    if (!n.to && str(ai.to) && !ai.anywhere) n.to = A.norm(str(ai.to));
     if (ai.anywhere || !n.to) n.explore = true;
     if (n.scope === "both" && /^(domestic|intl)$/.test(ai.scope)) n.scope = ai.scope;
     if (ai.visaFree) n.visaFree = true;
-    if (ai.roundTrip) n.roundTrip = true;
+    // only trust the AI on round trips when the user actually hinted at coming back
+    if (ai.roundTrip && /\b(back|return|round|fro|wapas|aana|both ways|two ways?)\b/i.test(prompt)) n.roundTrip = true;
     if (+ai.nights > 0 && n.stay === 7) n.stay = +ai.nights;
     if (ai.directOnly) n.directOnly = true;
     if (!n.maxPrice && +ai.maxPrice > 0) n.maxPrice = +ai.maxPrice;
