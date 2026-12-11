@@ -132,13 +132,16 @@
     document.body.dataset.kind = kind;
     if (s.flights) {
       document.body.classList.add("fly");
-      $("q").placeholder = "india to china, cheapest any day";
-      $("site").textContent = `${s.site} · flight search across months`;
+      $("q").placeholder = "Where to? e.g. india to china";
+      renderLists();
+      $("site").textContent = `${s.site} · every date, 12 months`;
     }
     $("examples").innerHTML = "";
+    const SUB = { "india to china, cheapest": "every Indian airport, every Chinese city", "delhi to goa weekend trip": "leave Fri or Sat, back in 2 nights", "mumbai to europe in may, 2 adults": "cheapest countries, then cities" };
     for (const t of ex) {
       const b = document.createElement("button");
       b.type = "button"; b.textContent = t;
+      if (s.flights && SUB[t]) { b.className = "rich"; b.innerHTML = "<b></b><span></span>"; b.firstChild.textContent = t; b.lastChild.textContent = SUB[t]; }
       b.onclick = () => { $("q").value = t; $("ask").requestSubmit(); };
       $("examples").appendChild(b);
     }
@@ -152,6 +155,7 @@
     const prompt = $("q").value.trim();
     if (!prompt) return $("q").focus();
     if (aiOk) await allowSites();
+    remember(prompt);
     try { await send({ type: "ask", prompt }); window.close(); } catch { err("Couldn't reach this page. Reload it and try again."); }
   };
   // voice runs on the page itself so the site's normal mic prompt can appear
@@ -206,7 +210,7 @@
       e.preventDefault();
       const prompt = $("q").value.trim();
       if (!prompt) return $("q").focus();
-      if (globalThis.RackrAsk && RackrAsk.looksLikeFlight(prompt)) return handoff(prompt);
+      if (globalThis.RackrAsk && RackrAsk.looksLikeFlight(prompt)) { await remember(prompt); return handoff(prompt); }
       err("Open a shopping site for deals and filters. For flights, ask something like \"delhi to goa in jan\".");
     };
   };
@@ -224,5 +228,31 @@
     const blocked = /cannot be scripted|cannot access|chrome:|extensions gallery|webstore/i.test(String(e?.message));
     if (blocked) return offPage();
     err("Couldn't read this page. Reload it and open Rackr again.");
+  }
+
+  // recent flight searches and price watches, right in the popup
+  async function remember(prompt) {
+    try { const { recent = [] } = await chrome.storage.local.get("recent"); await chrome.storage.local.set({ recent: [prompt, ...recent.filter((x) => x.toLowerCase() !== prompt.toLowerCase())].slice(0, 4) }); } catch {}
+  }
+  async function renderLists() {
+    let recent = [], watches = [];
+    try { ({ recent = [], watches = [] } = await chrome.storage.local.get(["recent", "watches"])); } catch {}
+    $("recentBox").hidden = !recent.length; $("recent").innerHTML = "";
+    for (const r of recent) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "row"; b.textContent = r;
+      b.onclick = () => { $("q").value = r; $("ask").requestSubmit(); };
+      $("recent").appendChild(b);
+    }
+    $("watchBox").hidden = !watches.length; $("watches").innerHTML = "";
+    for (const w of watches) {
+      const row = document.createElement("div"); row.className = "row watch";
+      const a = document.createElement("a"); a.href = w.link; a.target = "_blank";
+      const mon = new Date(w.month + "-01T00:00:00").toLocaleDateString(undefined, { month: "short", year: "numeric" });
+      a.innerHTML = "<b></b><span></span>"; a.firstChild.textContent = `${w.fromName} → ${w.toName}`;
+      a.lastChild.textContent = `${mon}${w.rt ? " · return" : ""} · from ${Number(w.last || w.price).toLocaleString(undefined, { style: "currency", currency: w.currency || "INR", maximumFractionDigits: 0 })}`;
+      const x = document.createElement("button"); x.type = "button"; x.className = "x"; x.textContent = "×"; x.title = "Stop watching";
+      x.onclick = async () => { const { watches: ws = [] } = await chrome.storage.local.get("watches"); await chrome.storage.local.set({ watches: ws.filter((v) => v.id !== w.id) }); renderLists(); };
+      row.append(a, x); $("watches").appendChild(row);
+    }
   }
 })();

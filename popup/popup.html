@@ -29,6 +29,15 @@
     </form>
     <div class="examples" id="examples"></div>
 
+    <section class="flyOnly list" id="recentBox" hidden>
+      <p class="lh">Recent</p>
+      <div id="recent"></div>
+    </section>
+    <section class="flyOnly list" id="watchBox" hidden>
+      <p class="lh">Watching <span>checked every 6 hours</span></p>
+      <div id="watches"></div>
+    </section>
+
     <section class="stats" id="stats" hidden>
       <div><b id="sCount">0</b><span>products</span></div>
       <div class="sale"><b id="sSale">0</b><span>on sale</span></div>
@@ -105,6 +114,7 @@
 
     <p class="err" id="err" hidden></p>
 
+    <p class="foot"><kbd>Alt</kbd><kbd>Shift</kbd><kbd>R</kbd> opens Rackr anywhere</p>
     <details class="ai" id="aiBox">
       <summary>AI settings <span id="aiState"></span></summary>
       <label><span>API base URL</span><input id="aiBase" placeholder="https://integrate.api.nvidia.com/v1"></label>

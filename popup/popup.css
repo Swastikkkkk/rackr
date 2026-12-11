@@ -98,3 +98,19 @@ body.nosale .sale,body.nosale #spark,body.nosale #presets{display:none!important
 body.nosale .nos{display:flex!important}
 body.nosale .stats{grid-template-columns:repeat(3,1fr)!important}
 .note:empty{display:none}
+
+/* flights popup */
+.flyOnly{display:none}body.fly .flyOnly:not([hidden]){display:flex}
+.list{flex-direction:column;gap:6px}
+.lh{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);display:flex;justify-content:space-between}.lh span{font-weight:500;letter-spacing:0;text-transform:none}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:13px;color:var(--ink);text-decoration:none}
+button.row:hover,.row a:hover b{border-color:var(--mute)}
+.row a{display:flex;flex-direction:column;text-decoration:none;color:inherit;min-width:0}.row a b{font-size:13px;font-weight:600}.row a span{font-size:11.5px;color:var(--mute)}
+.row .x{width:24px;height:24px;border-radius:999px;color:var(--mute);font-size:16px;flex:none}.row .x:hover{background:var(--soft);color:var(--ink)}
+body.fly .examples{flex-direction:column;gap:6px;margin-top:0}
+body.fly .examples button.rich{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+body.fly .examples button.rich b{font-size:13px;font-weight:600}body.fly .examples button.rich span{font-size:11.5px;color:var(--mute)}
+body.fly .examples button.rich:hover{border-color:var(--mute);background:var(--card)}
+.foot{font-size:11.5px;color:var(--mute);display:flex;align-items:center;gap:4px;justify-content:center}
+kbd{font:600 10.5px -apple-system,system-ui,sans-serif;padding:2px 6px;border-radius:6px;background:var(--soft);border:1px solid var(--line);color:var(--ink)}
+body.fly h1::after{content:"Flights";margin-left:8px;font-size:11px;font-weight:700;letter-spacing:.04em;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--mute);vertical-align:middle}
