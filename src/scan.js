@@ -494,11 +494,27 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       // a whole country as destination: scout Skyscanner's country page from each origin, then check the cheapest routes across months
       if (tos[0] && tos[0].country) {
         const A = globalThis.RackrAsk, ctry = tos[0].country;
-        const pairs = await FLY.scoutCountry(intent, c, froms, ctry, progress);
-        if (intent.roundTrip) { const r = await FLY.runReturn(intent, c, pairs[0][0], pairs[0][1], progress); return r; }
-        const r = await FLY.runMulti(intent, c, froms, tos, progress, pairs);
+        const { pairs, cities } = await FLY.scoutCountry(intent, c, froms, ctry, progress);
+        let r;
+        if (intent.roundTrip) {
+          // round trip: cheapest route gets every month, routes 2-3 only its 4 cheapest months; merge all routes into one list
+          const best = [], monthMin = new Map(intent.months.map((m) => [m, null]));
+          for (let i = 0; i < pairs.length && !S.stop && !intent.blocked; i++) {
+            let ms = intent.months;
+            if (i > 0 && ms.length > 4) ms = [...monthMin].filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]).slice(0, 4).map(([m]) => m).sort();
+            if (!ms.length) ms = intent.months.slice(0, 4);
+            if (best.length) intent.partialOk = true;
+            const one = await FLY.runReturn({ ...intent, months: ms }, c, pairs[i][0], pairs[i][1], progress).catch((e) => { if (best.length && /human/.test(e.message)) { intent.blocked = e.verify; return null; } throw e; });
+            if (!one) break;
+            for (const d of one.best) best.push({ ...d, route: { from: pairs[i][0], to: pairs[i][1] } });
+            for (const x of one.months) if (x.min != null && monthMin.has(x.m) && (monthMin.get(x.m) == null || x.min < monthMin.get(x.m))) monthMin.set(x.m, x.min);
+          }
+          best.sort((a, b) => a.price - b.price || a.date - b.date);
+          r = { from: { ...froms[0] }, to: { ...pairs[0][1] }, months: [...monthMin].map(([m, min]) => ({ m, min })), best, currency: c.currency, intent };
+        } else r = await FLY.runMulti(intent, c, froms, tos, progress, pairs);
+        r.cities = cities;
         r.from.name = froms.length > 1 ? intent.from.replace(/\b\w/g, (x) => x.toUpperCase()) : froms[0].name;
-        r.to.name = ctry.name;
+        r.to.name = ctry.name; r.to.country = ctry;
         return r;
       }
       if (!intent.roundTrip && (froms.length > 1 || tos.length > 1 || intent.dates)) return FLY.runMulti(intent, c, froms, tos, progress);
@@ -620,6 +636,9 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         }
       }
       found.sort((a, b) => a.price - b.price);
+      // cheapest per city, so every destination in the country shows up, not just the winner
+      const cities = [];
+      for (const f of found) if (!cities.some((x) => x.code === f.code)) cities.push({ city: f.city, code: f.code, price: f.price, origin: { code: f.origin.code, name: f.origin.name } });
       const pairs = [];
       for (const f of found) {
         if (pairs.length >= 3) break;
@@ -630,7 +649,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         if (cg) throw new Error(`No fares from ${froms.length > 1 ? "any of those " + froms.length + " airports" : froms[0].name} to ${ctry.name} right now. Try another month.`);
         for (const o of froms.slice(0, 3)) pairs.push([o, { id: ctry.airports[0], code: ctry.airports[0], name: ctry.airports[0] }]);
       }
-      return pairs;
+      return { pairs, cities: cities.slice(0, 12) };
     },
     // cheapest fare per day for one direction across months: Map(dateKey -> {date, price, direct, airline, seen})
     async oneWay(c, a, b, months, intent, label, step, total) {
@@ -1055,6 +1074,26 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     sm.textContent = r.best[0] ? `from ${cur(r.best[0].price)}` : "";
     head.appendChild(sm);
     wrap.appendChild(head);
+    if (r.cities && r.cities.length > 1) {
+      // every city in the country with its cheapest fare; tap one to get its own cheapest dates
+      const lab = document.createElement("p"); lab.className = "hint"; lab.textContent = `${r.cities.length} cities in ${r.to.country ? r.to.country.name : "this country"}, cheapest first (tap one for its dates)`;
+      const box = document.createElement("div"); box.className = "rows";
+      r.cities.forEach((x, i) => {
+        const a = document.createElement("a");
+        a.className = "row"; a.href = "#";
+        a.innerHTML = `<span class="n"></span><div><b></b><span></span></div><div class="p"><em></em></div>`;
+        a.querySelector(".n").textContent = i + 1;
+        a.querySelector("b").textContent = x.city;
+        a.querySelector("div span").textContent = `from ${x.origin.name}`;
+        a.querySelector(".p").prepend(cur(x.price));
+        a.querySelector("em").textContent = "recent fare";
+        a.addEventListener("click", (e) => { e.preventDefault(); ask(`${x.origin.name} to ${x.city}`, { intent: { ...r.intent, from: x.origin.code, to: x.city, dates: undefined, blocked: undefined, partialOk: undefined, capped: undefined }, confirmed: true }); });
+        box.appendChild(a);
+      });
+      wrap.append(lab, box);
+      const lab2 = document.createElement("p"); lab2.className = "hint"; lab2.textContent = "Cheapest dates on the top routes:";
+      wrap.appendChild(lab2);
+    }
     if (r.months.length > 1 && !r.intent.dates) {
       const priced = r.months.filter((x) => x.min != null);
       const hi = Math.max(1, ...priced.map((x) => x.min)), lo = Math.min(...priced.map((x) => x.min));
