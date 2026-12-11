@@ -391,7 +391,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       q = q.trim();
       const known = CITIES[q.toLowerCase().replace(/\s+(city|airport)$/, "")];
       if (known) return { id: known[0], code: known[0], name: known[1] };
-      if (/^[a-z]{3,4}$/i.test(q) && q === q.toUpperCase()) { const nm = Object.values(CITIES).find((v) => v[0] === q); return { id: q, code: q, name: nm ? nm[1] : q }; }
+      if (/^[a-z]{3,4}$/i.test(q) && q === q.toUpperCase()) { const nm = Object.values(CITIES).find((v) => v[0] === q); const ap = globalThis.RackrAsk.AIRPORTS_IN.find((a) => a.code === q); return { id: q, code: q, name: nm ? nm[1] : ap ? ap.city : q, geo: ap && ap.geo }; }
       const list = await FLY.get(`/g/autosuggest-search/api/v1/search-flight/${c.market}/${c.locale}/${encodeURIComponent(q)}`);
       // only accept a suggestion whose own name matches what was typed (no "north india" -> Amsterdam via "North Holland")
       const n = (v) => String(v || "").toLowerCase().replace(/[^a-z]/g, "");
@@ -399,7 +399,34 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const hit = (list || []).find((h) => [h.PlaceName, h.CityName, h.IataCode, h.PlaceId].some((v) => n(v) && (n(v) === key || n(v).startsWith(key) || (key.length > 4 && key.startsWith(n(v))))))
         || (list || []).find((h) => [h.PlaceName, h.CityName].some((v) => key.length >= 4 && n(v).slice(0, 4) === key.slice(0, 4))); // small typos like "dubay"
       if (!hit) throw new Error(`Couldn't find an airport for "${q}". Try a city or airport name.`);
-      return { id: hit.PlaceId, code: hit.IataCode || hit.PlaceId, name: hit.CityName || hit.PlaceName || hit.PlaceId };
+      return { id: hit.PlaceId, code: hit.IataCode || hit.PlaceId, name: hit.CityName || hit.PlaceName || hit.PlaceId, geo: hit.GeoId };
+    },
+    // Skyscanner's numeric place id, needed by the explore API
+    async geo(p, c) {
+      if (p.geo) return p.geo;
+      const A = globalThis.RackrAsk;
+      if (A.GEO[p.code]) return (p.geo = A.GEO[p.code]);
+      const list = await FLY.get(`/g/autosuggest-search/api/v1/search-flight/${c.market}/${c.locale}/${encodeURIComponent(p.code)}`).catch(() => []);
+      const hit = (list || []).find((h) => h.PlaceId === p.code);
+      return (p.geo = hit ? hit.GeoId : null);
+    },
+    // cheapest cities in a country from one airport (Skyscanner's own explore API, same as its "Explore China" page)
+    async radar(c, originGeo, destGeo, dates) {
+      const r = await fetch("/g/radar/api/v2/web-unified-search/", {
+        method: "POST", credentials: "include",
+        headers: { "content-type": "application/json", accept: "application/json", "X-Skyscanner-ChannelId": "banana", "X-Skyscanner-Market": c.market, "X-Skyscanner-Locale": c.locale, "X-Skyscanner-Currency": c.currency },
+        body: JSON.stringify({ cabinClass: "ECONOMY", childAges: [], adults: 1, legs: [{ legOrigin: { "@type": "entity", entityId: originGeo }, legDestination: { "@type": "entity", entityId: destGeo }, dates }], options: { includePricingOptions: true } }),
+      });
+      if (r.status === 403 || r.status === 429) { const e = new Error("Skyscanner wants to check you're human. Open the check, solve it, then ask again."); e.verify = location.href; throw e; }
+      if (!r.ok) return [];
+      const j = await r.json();
+      const block = j.countryDestination || Object.values(j).find((v) => v && Array.isArray(v.results)) || {};
+      return (block.results || []).filter((x) => x.type === "LOCATION" && x.content && x.content.flightQuotes).map((x) => {
+        const l = x.content.location, q = x.content.flightQuotes;
+        const sky = String(l.skyCode || "");
+        const code = sky.length === 4 ? (sky[0] === "C" ? sky.slice(1) : sky.slice(0, 3)) : sky; // CSHA -> SHA, HKGA -> HKG
+        return { city: l.name, code, cheapest: q.cheapest && q.cheapest.rawPrice, direct: q.direct && q.direct.rawPrice };
+      });
     },
     async places(q, c) {
       const A = globalThis.RackrAsk;
@@ -442,8 +469,6 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       // a whole country as destination: scout Skyscanner's country page from each origin, then check the cheapest routes across months
       if (tos[0] && tos[0].country) {
         const A = globalThis.RackrAsk, ctry = tos[0].country;
-        if (froms.length > 1) froms = froms.filter((o) => A.INTL.has(o.code)).slice(0, 8);
-        if (!froms.length) throw new Error(`None of those airports has international flights to ${ctry.name}.`);
         const pairs = await FLY.scoutCountry(intent, c, froms, ctry, progress);
         if (intent.roundTrip) { const r = await FLY.runReturn(intent, c, pairs[0][0], pairs[0][1], progress); return r; }
         const r = await FLY.runMulti(intent, c, froms, tos, progress, pairs);
@@ -546,29 +571,40 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const label = origins.length > 1 ? intent.from.replace(/\b\w/g, (x) => x.toUpperCase()) : origins[0].name;
       return { origin: { name: label, multi: origins.length > 1, count: origins.length }, dests, currency: c.currency, intent, homeName, month: m0 };
     },
-    // which origin -> city routes into a country are cheapest right now (Skyscanner's country view), max 3 pairs
+    // which airport -> city routes into a country are cheapest: ask Skyscanner's explore API once per origin airport
+    // (every airport in the region, small ones too), then keep the 3 cheapest routes for the month-by-month check
     async scoutCountry(intent, c, froms, ctry, progress) {
-      const yymm = (m) => m.slice(2, 4) + m.slice(5, 7);
-      const m0 = intent.monthSet ? intent.months[0] : null;
-      const q = `?adultsv2=1&cabinclass=economy&rtn=${intent.roundTrip ? 1 : 0}${m0 ? `&oym=${yymm(m0)}` : ""}`;
-      let done = 0;
-      const found = (await Promise.all(froms.map(async (o) => {
-        const r = await chrome.runtime.sendMessage({ type: "page:read", url: `${location.origin}/transport/flights/${o.code.toLowerCase()}/${ctry.cc}/${q}` }).catch(() => null);
-        progress(`Scouting ${ctry.name} from ${++done} of ${froms.length} airports…`, 0.05 + (done / froms.length) * 0.25);
-        if (r && r.blocked) { const e = new Error("Skyscanner wants to check you're human. Open the check, solve it, then ask again."); e.verify = location.origin + `/transport/flights/${o.code.toLowerCase()}/${ctry.cc}/`; throw e; }
-        const out = [];
-        for (const m of ((r && r.text) || "").matchAll(/\n([^\n]{2,40})\nFlights\n[^\n]*\n(Direct|1\+ stops)\n(?:₹|Rs\.?|INR|\$|£|€|AED)\s?([\d,.]+)/g))
-          if (!intent.directOnly || m[2] === "Direct") out.push({ origin: o, city: m[1].trim(), price: E.parseNumber(m[3]) });
-        return out;
-      }))).flat().sort((a, b) => a.price - b.price);
+      const geoList = await FLY.get(`/g/autosuggest-search/api/v1/search-flight/${c.market}/${c.locale}/${encodeURIComponent(ctry.name)}`).catch(() => []);
+      const cg = ((geoList || []).find((h) => String(h.PlaceId).toLowerCase() === ctry.cc) || {}).GeoId;
+      const m0 = intent.dates ? (() => { const d = new Date(intent.dates[0]); return [d.getFullYear(), d.getMonth() + 1]; })() : intent.monthSet && intent.months.length === 1 ? intent.months[0].split("-").map(Number) : null;
+      const dates = m0 ? { "@type": "month", year: String(m0[0]), month: String(m0[1]).padStart(2, "0") } : { "@type": "anytime" };
+      const found = [];
+      if (cg) {
+        let done = 0;
+        for (let i = 0; i < froms.length && !S.stop; i += 6) {
+          await Promise.all(froms.slice(i, i + 6).map(async (o) => {
+            const og = await FLY.geo(o, c);
+            const list = og ? await FLY.radar(c, og, cg, dates).catch((e) => { if (/human/.test(e.message)) throw e; return []; }) : [];
+            for (const x of list) {
+              const p = intent.directOnly ? x.direct : x.cheapest;
+              if (p && x.code) found.push({ origin: o, city: x.city, code: x.code, price: p });
+            }
+            progress(`Checked ${++done} of ${froms.length} airports for ${ctry.name}…`, 0.05 + (done / froms.length) * 0.45);
+          }));
+          await new Promise((r) => setTimeout(r, 150 + Math.random() * 150));
+        }
+      }
+      found.sort((a, b) => a.price - b.price);
       const pairs = [];
       for (const f of found) {
         if (pairs.length >= 3) break;
-        if (pairs.some(([o, t]) => o.code === f.origin.code && t.name === f.city)) continue;
-        try { pairs.push([f.origin, { ...(await FLY.place(f.city, c)), name: f.city }]); } catch {}
+        if (pairs.some(([o, t]) => o.code === f.origin.code && t.code === f.code)) continue;
+        pairs.push([f.origin, { id: f.code, code: f.code, name: f.city }]);
       }
-      // country page unreadable: fall back to hub to hub
-      if (!pairs.length) for (const o of froms.slice(0, 3)) pairs.push([o, { id: ctry.airports[0], code: ctry.airports[0], name: ctry.airports[0] }]);
+      if (!pairs.length) {
+        if (cg) throw new Error(`No fares from ${froms.length > 1 ? "any of those " + froms.length + " airports" : froms[0].name} to ${ctry.name} right now. Try another month.`);
+        for (const o of froms.slice(0, 3)) pairs.push([o, { id: ctry.airports[0], code: ctry.airports[0], name: ctry.airports[0] }]);
+      }
       return pairs;
     },
     // cheapest fare per day for one direction across months: Map(dateKey -> {date, price, direct, airline, seen})

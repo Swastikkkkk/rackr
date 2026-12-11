@@ -104,18 +104,29 @@
     return uniq;
   }
 
-  // regions people say instead of an airport
-  const REGIONS = {
-    "north india": ["DEL", "DXN", "HDO", "IXC", "JAI", "LKO", "ATQ", "SXR", "IXJ", "IXL", "DED", "VNS", "AYJ", "IXD", "GOP", "KNU", "AGR", "DHM", "PGH", "JDH", "BEK", "LUH", "AIP", "GWL", "UDR", "BKB", "KQH"],
-    "delhi ncr": ["DEL", "DXN", "HDO"], "ncr": ["DEL", "DXN", "HDO"], "uttar pradesh": ["LKO", "VNS", "AYJ", "IXD", "GOP", "KNU", "AGR", "BEK", "DXN", "HDO"], "up": ["LKO", "VNS", "AYJ", "IXD", "GOP", "KNU", "AGR", "BEK", "DXN", "HDO"],
-    "punjab": ["ATQ", "IXC", "LUH", "AIP"], "rajasthan": ["JAI", "JDH", "UDR", "BKB", "KQH"], "himachal": ["DHM", "KUU"], "uttarakhand": ["DED", "PGH"], "kashmir": ["SXR", "IXJ", "IXL"], "j&k": ["SXR", "IXJ", "IXL"],
-    "south india": ["BLR", "MAA", "HYD", "COK", "TRV", "CJB", "IXE"],
-    "west india": ["BOM", "PNQ", "AMD", "GOI", "NAG", "IDR"],
-    "east india": ["CCU", "BBI", "PAT", "GAU", "IXB", "RPR"],
-    "northeast india": ["GAU", "IXB"], "north east india": ["GAU", "IXB"],
-    "gulf": ["DXB", "AUH", "DOH"], "middle east": ["DXB", "AUH", "DOH"],
-    "southeast asia": ["BKK", "SIN", "KUL", "DPS", "HKT"],
+  // every Indian airport on Skyscanner (code|Skyscanner geo id|city|state), checked Dec 2026
+  const AIRPORTS_IN = "ATQ|128668466|Amritsar|Punjab;DXN|224921887|Jewar|Uttar Pradesh;HDO|218378575|Ghaziabad|Delhi NCR;DEL|95673498|New Delhi|Delhi NCR;IXC|128667255|Chandigarh|Chandigarh;LUH|128668809|Ludhiana|Punjab;AIP|179044476|Adampur|Punjab;BUP|129052931|Bhatinda|Punjab;BKB|129052378|Bikaner|Rajasthan;UDR|128669090|Udaipur|Rajasthan;JAI|128668565|Jaipur|Rajasthan;JDH|95673564|Jodhpur|Rajasthan;KQH|199775239|Kishangarh|Rajasthan;AYJ|217097907|Ayodhya|Uttar Pradesh;LKO|128668794|Lucknow|Uttar Pradesh;GOP|128668606|Gorakhpur|Uttar Pradesh;VNS|128667716|Varanasi|Uttar Pradesh;JSA|129052659|Jaisalmer|Rajasthan;SXR|128669036|Srinagar|Jammu and Kashmir;IXD|128668696|Prayagraj|Uttar Pradesh;HJR|128668077|Khajuraho|Madhya Pradesh;KNU|128667123|Kanpur|Uttar Pradesh;AGR|95673463|Agra|Uttar Pradesh;BEK|129053208|Bareilly|Uttar Pradesh;IXJ|128667811|Jammu|Jammu and Kashmir;PGH|129053643|Pantnagar|Uttarakhand;DHM|128667285|Dharamsala|Himachal Pradesh;IXL|128668380|Leh|Jammu and Kashmir;DED|128667301|Dehradun|Uttarakhand;IDR|128667504|Indore|Madhya Pradesh;BHO|128668037|Bhopal|Madhya Pradesh;GWL|128668080|Gwalior|Madhya Pradesh;JLR|95673527|Jabalpur|Madhya Pradesh;DBR|204481439|Darbhanga|Bihar;REW|129052073|Rewa|Madhya Pradesh;PAT|95673441|Patna|Bihar;GAY|128668085|Gaya|Bihar;IXR|128668698|Ranchi|Jharkhand;DGH|212676647|Deoghar|Jharkhand;BBI|128668039|Bhubaneswar|Odisha;VGA|128667161|Vijayawada|Andhra Pradesh;AJL|128668124|Aizawl|Mizoram;IXB|128667135|Bagdogra|West Bengal;CCU|128668366|Kolkata|West Bengal;JRG|200548629|Jharsuguda|Odisha;IMF|128668653|Imphal|Manipur;IXS|128668067|Silchar|Assam;GAU|95673570|Guwahati|Assam;DIB|128668406|Dibrugarh|Assam;IXA|128667930|Agartala|Tripura;JRH|128668710|Jorhat|Assam;DMU|128668337|Dimapur|Nagaland;SHL|128667863|Shillong|Meghalaya;HGI|213308446|Itanagar|Arunachal Pradesh;IXI|129053396|North Lakhimpur|Assam;TEI|129053909|Tezu|Arunachal Pradesh;MYQ|128668863|Mysore|Karnataka;IXZ|104120253|Port Blair|Andaman and Nicobar Islands;BLR|95673351|Bengaluru|Karnataka;HBX|95673587|Hubli|Karnataka;IXG|128668697|Belgaum|Karnataka;TRZ|95673567|Tiruchirapalli|Tamil Nadu;GOX|213260973|Goa Mopa|Goa;IXE|128668563|Mangalore|Karnataka;CJB|95673549|Coimbatore|Tamil Nadu;MAA|95673361|Chennai|Tamil Nadu;GOI|95790306|Goa|Goa;SXV|129057622|Salem|Tamil Nadu;TCR|128667732|Tuticorin|Tamil Nadu;IXM|95673566|Madurai|Tamil Nadu;COK|95673550|Kochi|Kerala;CCJ|128668365|Kozhikode|Kerala;CNN|192465714|Kannur|Kerala;VTZ|128668501|Visakhapatnam|Andhra Pradesh;RJA|128667748|Rajahmundry|Andhra Pradesh;HYD|128668073|Hyderabad|Telangana;TRV|128669077|Thiruvananthapuram|Kerala;TIR|128667643|Tirupati|Andhra Pradesh;KJB|205048018|Kurnool|Andhra Pradesh;BOM|95673320|Mumbai|Maharashtra;PNY|128668942|Puducherry|Puducherry;NMI|224920420|Navi Mumbai|Maharashtra;PNQ|128668941|Pune|Maharashtra;NAG|128668867|Nagpur|Maharashtra;NDC|129055570|Nanded|Maharashtra;JLG|178865362|Jalgaon|Maharashtra;ISK|129055659|Nashik|Maharashtra;SAG|160108711|Shirdi|Maharashtra;KLH|129054051|Kolhapur|Maharashtra;GDB|217078684|Gondia|Maharashtra;AMD|95673366|Ahmedabad|Gujarat;BDQ|95673367|Vadodara|Gujarat;STV|128667060|Surat|Gujarat;BHU|128668115|Bhavnagar|Gujarat;IXY|129054074|Kandla|Gujarat;JGA|128668703|Jamnagar|Gujarat;BHJ|128668302|Bhuj|Gujarat;DIU|128667519|Diu|Diu;CDP|129055488|Kadapa|Andhra Pradesh;HSR|216733797|Rajkot|Gujarat;RPR|128667460|Raipur|Chhattisgarh;JGB|129055190|Jagdalpur|Chhattisgarh;GBI|205048019|Kalaburagi|Karnataka;SDW|205655073|Sindhudurg|Maharashtra;PXN|224828184|Purnia|Bihar;RRK|129057655|Rourkela|Odisha;IXT|129054555|Pasighat|Arunachal Pradesh;VDY|129052492|Vidyanagar|Karnataka;IXX|216215291|Bidar|Karnataka;RDP|137541957|Durgapur|West Bengal;RQY|216766168|Shivamogga|Karnataka;PYB|129052592|Jeypore|Odisha;RUP|128668966|Rupsi|Assam;UKE|217946656|Utkela|Odisha;AGX|128668471|Agatti|Lakshadweep;AHA|222500228|Ambikapur|Chhattisgarh;IXW|129057769|Jamshedpur|Jharkhand;HWR|226198595|Halwara|Punjab;IXU|128668699|Aurangabad|Maharashtra".split(";").map((x) => { const [code, geo, city, state] = x.split("|"); return { code, geo, city, state }; });
+  const GEO = Object.fromEntries(AIRPORTS_IN.map((a) => [a.code, a.geo]));
+  const ZONES = {
+    "north india": ["Delhi NCR", "Punjab", "Haryana", "Chandigarh", "Rajasthan", "Uttar Pradesh", "Uttarakhand", "Himachal Pradesh", "Jammu and Kashmir"],
+    "south india": ["Karnataka", "Tamil Nadu", "Kerala", "Andhra Pradesh", "Telangana", "Puducherry", "Andaman and Nicobar Islands", "Lakshadweep"],
+    "west india": ["Maharashtra", "Gujarat", "Goa", "Diu"],
+    "east india": ["Bihar", "Jharkhand", "Odisha", "West Bengal"],
+    "northeast india": ["Assam", "Mizoram", "Manipur", "Tripura", "Nagaland", "Meghalaya", "Arunachal Pradesh", "Sikkim"],
+    "central india": ["Madhya Pradesh", "Chhattisgarh"],
   };
+  const inStates = (states) => AIRPORTS_IN.filter((a) => states.includes(a.state)).map((a) => a.code);
+  // regions people say instead of an airport: every airport in them, small ones included
+  const REGIONS = {
+    "gulf": ["DXB", "AUH", "DOH", "SHJ", "BAH", "KWI", "MCT"], "middle east": ["DXB", "AUH", "DOH", "SHJ", "BAH", "KWI", "MCT"],
+    "southeast asia": ["BKK", "DMK", "SIN", "KUL", "DPS", "HKT", "SGN", "HAN"],
+  };
+  const ALL_IN = AIRPORTS_IN.map((a) => a.code);
+  for (const k of ["india", "all india", "whole india", "full india", "entire india", "pura india", "poora india", "anywhere in india"]) REGIONS[k] = ALL_IN;
+  for (const [k, st] of Object.entries(ZONES)) { REGIONS[k] = inStates(st); REGIONS[k.replace(" india", "")] = REGIONS[k]; }
+  REGIONS["north east india"] = REGIONS["northeast india"]; REGIONS["north east"] = REGIONS["northeast india"];
+  for (const st of new Set(AIRPORTS_IN.map((a) => a.state))) REGIONS[st.toLowerCase()] = inStates([st]);
+  Object.assign(REGIONS, { "delhi ncr": inStates(["Delhi NCR"]), "ncr": inStates(["Delhi NCR"]), "up": inStates(["Uttar Pradesh"]), "j&k": inStates(["Jammu and Kashmir"]), "kashmir": inStates(["Jammu and Kashmir"]), "himachal": inStates(["Himachal Pradesh"]), "mp": inStates(["Madhya Pradesh"]), "tn": inStates(["Tamil Nadu"]), "ap": inStates(["Andhra Pradesh"]), "bengal": inStates(["West Bengal"]) });
   const INTL = new Set(["DEL", "DXN", "ATQ", "IXC", "JAI", "LKO", "VNS", "SXR", "BOM", "BLR", "MAA", "HYD", "COK", "TRV", "CCU", "AMD", "GOI", "GOX", "PNQ", "CJB", "IXE", "CCJ", "TRZ", "BBI", "GAU", "IXB", "NAG", "GAY", "IXA", "VTZ"]);
   // entry without a prior visa for Indian passports (Henley data via Business Today, Jul 2026); always check before travel
   const VISA = {};
@@ -186,6 +197,6 @@
   }
 
   const searchQuery = (prompt) => productWords(prompt).join(" ");
-  root.RackrAsk = { parseDates, regionOf, countryOf, norm, REGIONS, INTL, visaOf, parseFlight, parseShop, isFlightPrompt, monthIdx, localShop, productWords, searchQuery };
+  root.RackrAsk = { parseDates, regionOf, countryOf, norm, GEO, AIRPORTS_IN, REGIONS, INTL, visaOf, parseFlight, parseShop, isFlightPrompt, monthIdx, localShop, productWords, searchQuery };
   if (typeof module !== "undefined") module.exports = root.RackrAsk;
 })(typeof globalThis !== "undefined" ? globalThis : this);

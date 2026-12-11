@@ -37,7 +37,7 @@ Actions:
 - read_more {}   (next chunk of page text)
 - filter_products {"minDisc":0,"maxDisc":100,"minPrice":"","maxPrice":"","sort":"disc|savings|low|high|","include":"","exclude":"","onlyDiscounted":true}   (filters and ranks the products on this page and shows them to the user)
 - scan_all_products {}   (loads every product: all pages on H&M, auto-scroll elsewhere; then use filter_products)
-- flight_cheapest {"from":"Delhi","to":"Dubai","roundTrip":false,"stay":7,"months":[],"directOnly":false,"weekends":false,"maxPrice":null}   (Skyscanner only: cheapest dates across months, leave months empty for the next 12; roundTrip true for return/to-and-fro trips with stay = nights away. Call it ONCE, then finish with done. Never fill the site's search form for this.)
+- flight_cheapest {"from":"Delhi","to":"Dubai","roundTrip":false,"stay":7,"months":[],"directOnly":false,"weekends":false,"maxPrice":null}   (Skyscanner only: cheapest dates across months; from/to can be a city, a region like "north india" or "india" (searches every airport in it) or a country like "china": pass exactly what the user said, never narrow a region to one city; leave months empty for the next 12; roundTrip true for return/to-and-fro trips with stay = nights away. Call it ONCE, then finish with done. Never fill the site's search form for this.)
 - ask_user {"question":"..."}   (only when you truly cannot continue without the user)
 - done {"summary":"what you did / the answer","items":[{"title":"","price":"","url":"","note":""}]}
 
