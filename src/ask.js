@@ -65,6 +65,21 @@
     const stay = t.match(/(\d{1,2})\s*(?:days?|nights?|din|raat)\b/), wk = t.match(/\b(a|one|two|three|\d) (?:weeks?|hafte?)\b/);
     out.stay = stay ? Math.max(1, Math.min(30, +stay[1])) : wk ? Math.min(30, 7 * (W[wk[1]] || +wk[1])) : 7;
     out.stayGiven = !!(stay || wk);
+    // passengers and cabin
+    const NW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, a: 1, an: 1, ek: 1, do: 2, teen: 3, char: 4 };
+    const nn = (x) => NW[x] || +x;
+    const ad = t.match(/\b(\d|one|two|three|four|five|six|ek|do|teen|char) (?:adults?|people|persons?|pax|travell?ers?|log|passengers?)\b/) || t.match(/\bfor (\d|two|three|four|five|six) (?:of us)?\b(?! ?(?:days?|nights?|weeks?|k\b))/);
+    const ch = t.match(/\b(\d|one|two|three|four|a|an|ek|do) (?:kids?|child(?:ren)?|bachch?[ea]s?)\b/);
+    const inf = t.match(/\b(\d|one|two|a|an|ek) (?:infants?|babies|baby|toddlers?)\b/);
+    out.adults = ad ? Math.max(1, Math.min(9, nn(ad[1]))) : 1;
+    out.children = ch ? Math.min(8, nn(ch[1])) : 0;
+    out.infants = inf ? Math.min(4, nn(inf[1])) : 0;
+    out.paxGiven = !!(ad || ch || inf);
+    if (/\b(?:couple|me and my (?:wife|husband|partner|gf|bf|girlfriend|boyfriend)|with my (?:wife|husband|partner|gf|bf|girlfriend|boyfriend))\b/.test(t) && !ad) { out.adults = 2; out.paxGiven = true; }
+    out.cabin = /\bpremium economy\b/.test(t) ? "premiumeconomy" : /\bbusiness\b/.test(t) ? "business" : /\bfirst class\b/.test(t) ? "first" : "economy";
+    out.cabinGiven = out.cabin !== "economy" || /\beconomy\b/.test(t);
+    // "weekend trip": leave Fri/Sat, back Sun/Mon
+    if (/\bweekend (?:trip|getaway|break|plan)s?\b|\bweekend pe\b/.test(t)) { out.roundTrip = true; out.weekends = true; if (!out.stayGiven) { out.stay = 2; out.stayGiven = true; } }
     const top = t.match(/\btop (\d{1,2})\b/);
     if (top) out.top = +top[1];
     return out;
@@ -75,7 +90,7 @@
   const NOISE = new Set("i im i'm we want wanna need to go going travel travelling traveling fly flying flights flight ticket tickets airfare fare fares plane book booking find search show me get give list cheapest cheap cheaper lowest low best budget sasta sasti sabse saste wala wali the a an please pls plz what whats what's is are can you tell way ways option options deal deals for my trip one way oneway round return airport airports all any every some hai ha hain jana jaana jaane jaani karna krna chahiye chahta chahti mujhe muje humko hume ke ki ka ko le lena dikhao batao bata kitna kitne mein me main hoon and also ever in at of on by or".split(" "));
   const CITY_NAMES = ["delhi","new delhi","dilli","noida","ghaziabad","gurgaon","gurugram","mumbai","bombay","navi mumbai","bengaluru","bangalore","chennai","madras","kolkata","calcutta","hyderabad","goa","mopa","pune","ahmedabad","jaipur","kochi","cochin","trivandrum","thiruvananthapuram","lucknow","patna","guwahati","chandigarh","srinagar","leh","ladakh","varanasi","banaras","amritsar","bhubaneswar","bagdogra","siliguri","udaipur","indore","nagpur","vizag","visakhapatnam","coimbatore","mangalore","mangaluru","dehradun","port blair","andaman","raipur","bhopal","dubai","abu dhabi","sharjah","doha","singapore","bangkok","kuala lumpur","bali","denpasar","colombo","kathmandu","maldives","male","phuket","london","new york","nyc","paris","tokyo","osaka","san francisco","toronto","vancouver","sydney","melbourne","istanbul","frankfurt","munich","zurich","amsterdam","rome","milan","madrid","barcelona","hong kong","shanghai","beijing","guangzhou","shenzhen","chengdu","seoul","hanoi","ho chi minh city","da nang","manila","jakarta","riyadh","jeddah","muscat","bahrain","kuwait","cairo","nairobi","johannesburg","los angeles","chicago","boston","seattle","dallas","houston","washington","auckland","tbilisi","baku","almaty","tashkent","moscow"];
   let KNOWN = null;
-  const known = () => KNOWN || (KNOWN = [...new Set([...CITY_NAMES, ...Object.keys(REGIONS), ...Object.keys(COUNTRIES), ...AIRPORTS_IN.map((a) => a.city.toLowerCase())])].filter((k) => k.length > 2).sort((a, b) => b.length - a.length));
+  const known = () => KNOWN || (KNOWN = [...new Set([...CITY_NAMES, ...Object.keys(REGIONS), ...Object.keys(COUNTRIES), ...Object.keys(GROUPS), ...AIRPORTS_IN.map((a) => a.city.toLowerCase())])].filter((k) => k.length > 2).sort((a, b) => b.length - a.length));
   const lev = (a, b) => { if (Math.abs(a.length - b.length) > 2) return 9; const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
   // "chaina" -> china, "banglore" -> bangalore, "dubaii" -> dubai; IATA codes and unknown names pass through
   function fix(place) {
@@ -192,10 +207,22 @@
   const inStates = (states) => AIRPORTS_IN.filter((a) => states.includes(a.state)).map((a) => a.code);
   // regions people say instead of an airport: every airport in them, small ones included
   const REGIONS = {
-    "gulf": ["DXB", "AUH", "DOH", "SHJ", "BAH", "KWI", "MCT"], "middle east": ["DXB", "AUH", "DOH", "SHJ", "BAH", "KWI", "MCT"],
-    "southeast asia": ["BKK", "DMK", "SIN", "KUL", "DPS", "HKT", "SGN", "HAN"],
-    "europe": ["LHR", "CDG", "FRA", "AMS", "FCO", "MAD", "BCN", "MUC", "ZRH", "IST", "VIE", "ATH"],
+
   };
+  // groups of countries people fly to: searched country by country with Skyscanner's "everywhere" view
+  const GROUPS = {
+    "europe": { name: "Europe", continent: "EU" }, "asia": { name: "Asia", continent: "AS" }, "africa": { name: "Africa", continent: "AF" },
+    "north america": { name: "North America", continent: "NA" }, "south america": { name: "South America", continent: "SA" }, "oceania": { name: "Oceania", continent: "OC" },
+    "southeast asia": { name: "Southeast Asia", ccs: ["th", "sg", "my", "id", "vn", "ph", "kh", "la", "mm", "bn"] },
+    "south east asia": { name: "Southeast Asia", ccs: ["th", "sg", "my", "id", "vn", "ph", "kh", "la", "mm", "bn"] },
+    "east asia": { name: "East Asia", ccs: ["cn", "jp", "kr", "tw", "hk", "mo", "mn"] },
+    "central asia": { name: "Central Asia", ccs: ["kz", "uz", "kg", "tj", "tm"] },
+    "gulf": { name: "the Gulf", ccs: ["ae", "qa", "om", "bh", "kw", "sa"] }, "middle east": { name: "the Middle East", ccs: ["ae", "qa", "om", "bh", "kw", "sa", "jo", "il", "lb", "tr", "eg", "ir", "iq"] },
+    "scandinavia": { name: "Scandinavia", ccs: ["no", "se", "dk", "fi", "is"] }, "caribbean": { name: "the Caribbean", ccs: ["jm", "bb", "tt", "bs", "do", "cu", "lc", "gd", "dm", "ag", "kn", "vc"] },
+    "balkans": { name: "the Balkans", ccs: ["al", "ba", "bg", "hr", "me", "mk", "rs", "si", "xk", "gr"] },
+    "neighbours": { name: "India's neighbours", ccs: ["np", "bt", "lk", "bd", "mv", "mm", "pk", "af"] },
+  };
+  const groupOf = (s) => GROUPS[norm(s)] || null;
   const ALL_IN = AIRPORTS_IN.map((a) => a.code);
   for (const k of ["india", "all india", "whole india", "full india", "entire india", "pura india", "poora india", "anywhere in india"]) REGIONS[k] = ALL_IN;
   for (const [k, st] of Object.entries(ZONES)) { REGIONS[k] = inStates(st); REGIONS[k.replace(" india", "")] = REGIONS[k]; }
@@ -273,6 +300,6 @@
   }
 
   const searchQuery = (prompt) => productWords(prompt).join(" ");
-  root.RackrAsk = { parseDates, regionOf, countryOf, norm, GEO, AIRPORTS_IN, REGIONS, INTL, visaOf, parseFlight, parseShop, isFlightPrompt, monthIdx, localShop, productWords, searchQuery };
+  root.RackrAsk = { parseDates, regionOf, countryOf, groupOf, norm, GEO, AIRPORTS_IN, REGIONS, INTL, visaOf, parseFlight, parseShop, isFlightPrompt, monthIdx, localShop, productWords, searchQuery };
   if (typeof module !== "undefined") module.exports = root.RackrAsk;
 })(typeof globalThis !== "undefined" ? globalThis : this);

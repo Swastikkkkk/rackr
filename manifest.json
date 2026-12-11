@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Rackr - custom sale filters",
   "short_name": "Rackr",
-  "version": "1.14.1",
+  "version": "1.15.0",
   "description": "Tell any website what you want, by text or voice. Rackr does it: finds deals, filters, searches, and the cheapest flight dates across the year.",
   "action": {
     "default_popup": "popup/popup.html",
@@ -23,7 +23,9 @@
   "permissions": [
     "activeTab",
     "scripting",
-    "storage"
+    "storage",
+    "alarms",
+    "notifications"
   ],
   "background": {
     "service_worker": "src/bg.js"

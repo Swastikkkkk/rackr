@@ -395,6 +395,9 @@ const pending = new Map(); // tabId -> {filter, prompt, until}
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (m.type === "pending:set" && sender.tab && !m.filter) { pending.delete(sender.tab.id); reply({ ok: true }); return false; }
   if (m.type === "pending:set" && sender.tab) { pending.set(sender.tab.id, { filter: m.filter, prompt: m.prompt, until: Date.now() + 60000 }); reply({ ok: true }); return false; }
+  if (m.type === "watch:add") { addWatch(m.watch).then(() => reply({ ok: true }), () => reply({ ok: false })); return true; }
+  if (m.type === "watch:list") { chrome.storage.local.get("watches").then((x) => reply(x.watches || [])); return true; }
+  if (m.type === "watch:remove") { chrome.storage.local.get("watches").then(async (x) => { await chrome.storage.local.set({ watches: (x.watches || []).filter((w) => w.id !== m.id) }); reply({ ok: true }); }); return true; }
   if (m.type === "ai:parse") { aiParse(m.prompt).then(reply, () => reply(null)); return true; }
   if (m.type === "page:read") { readPage(m.url).then(reply, () => reply({ text: "", links: [] })); return true; }
   if (m.type === "live:price") { livePrice(m.url).then(reply, () => reply({ price: null })); return true; }
@@ -425,4 +428,59 @@ chrome.tabs.onUpdated.addListener(async (tabId, info) => {
   const st = runs.get(tabId);
   if (!st || info.status !== "complete") return;
   try { await ensure(tabId); await ui(tabId, { kind: "restore", goal: st.goal, steps: st.steps }); } catch {}
+});
+
+
+// ---------------- price watches ----------------
+// a watch = one route + month; every 6 hours read Skyscanner's month calendar and notify when the cheapest day drops
+async function addWatch(w) {
+  const { watches = [] } = await chrome.storage.local.get("watches");
+  await chrome.storage.local.set({ watches: [...watches.filter((x) => x.id !== w.id), { ...w, last: w.price, checked: Date.now() }].slice(-20) });
+  await chrome.alarms.create("rackr-watch", { periodInMinutes: 360, delayInMinutes: 360 });
+}
+async function cheapestIn(w, from, to) {
+  const r = await fetch(`${w.host}/g/monthviewservice/${w.market}/${w.currency}/${w.locale}/calendar/${from}/${to}/${w.month}/?profile=minimalmonthviewgridv2`, { credentials: "include", headers: { accept: "application/json" } });
+  if (!r.ok) return null;
+  const j = await r.json();
+  const row = (j.PriceGrids && j.PriceGrids.Grid && j.PriceGrids.Grid[0]) || [];
+  const today = new Date(new Date().toDateString());
+  const days = new Map();
+  row.forEach((cell, i) => {
+    if (!cell) return;
+    const d = new Date(`${w.month}-${String(i + 1).padStart(2, "0")}T00:00:00`);
+    if (d < today) return;
+    const p = Math.min(...["Direct", "Indirect"].map((k) => (cell[k] && cell[k].Price) || Infinity));
+    if (p < Infinity) days.set(d.toDateString(), p);
+  });
+  return days;
+}
+async function checkWatches() {
+  const { watches = [] } = await chrome.storage.local.get("watches");
+  const next = [];
+  for (const w of watches) {
+    try {
+      const out = await cheapestIn(w, w.from, w.to);
+      let best = null;
+      if (out && w.rt) {
+        // round trip: departure + a return about `stay` days later (next month's calendar not needed for most stays)
+        const back = await cheapestIn(w, w.to, w.from);
+        for (const [k, p] of out) { const d = new Date(k); for (let n = w.stay - 2; n <= w.stay + 2; n++) { const b = new Date(d); b.setDate(b.getDate() + n); const q = back && back.get(b.toDateString()); if (q && (best == null || p + q < best)) best = p + q; } }
+      } else if (out) best = Math.min(...out.values());
+      if (best != null && isFinite(best) && best < w.last * 0.97) {
+        chrome.notifications.create(w.id, { type: "basic", iconUrl: "icons/128.png", title: `Price drop: ${w.fromName} → ${w.toName}`, message: `Now from ${w.currency} ${Math.round(best).toLocaleString()} (was ${Math.round(w.last).toLocaleString()}) in ${w.month}. Tap to open.`, priority: 2 });
+        w.last = best;
+      }
+      w.checked = Date.now();
+    } catch {}
+    // drop watches whose month is over
+    const end = new Date(`${w.month}-01T00:00:00`); end.setMonth(end.getMonth() + 1);
+    if (end > new Date()) next.push(w);
+  }
+  await chrome.storage.local.set({ watches: next });
+}
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === "rackr-watch") checkWatches(); });
+chrome.notifications.onClicked.addListener(async (id) => {
+  const { watches = [] } = await chrome.storage.local.get("watches");
+  const w = watches.find((x) => x.id === id);
+  if (w) chrome.tabs.create({ url: w.link });
 });

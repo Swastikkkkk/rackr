@@ -24,7 +24,7 @@
 @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(29,29,31,.12)}}
 .fl{grid-column:1/-1;display:flex;flex-direction:column;gap:14px}
 .route{display:flex;align-items:baseline;gap:8px;font-size:20px;font-weight:700;letter-spacing:-.02em}
-.xpl{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:16px;background:#fff;border:1px solid #e3e3e8}.xh{margin:4px 0 0;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#86868b}.xh.as{color:#b25000}.xr{display:grid;grid-template-columns:72px 1fr;gap:8px;font-size:13px;line-height:1.4}.xr span{color:#86868b}.xr b{font-weight:500;color:#1d1d1f}.cities{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:292px;overflow:auto;padding:1px 2px 1px 1px;scrollbar-width:thin}.cities.one .city span{display:none}.pickc{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;background:#1d1d1f;color:#fff;text-decoration:none}.pickc small{display:block;font-size:11px;color:#a1a1a6;font-weight:600;letter-spacing:.02em;text-transform:uppercase;margin-bottom:3px}.pickc b{font-size:16px;font-weight:700;display:block}.pickc span{font-size:12px;color:#c7c7cc}.pickc strong{font-size:20px;font-weight:700;white-space:nowrap}.city{display:flex;flex-direction:column;gap:5px;padding:9px 10px 8px;border-radius:14px;background:#fff;border:1px solid #ececf0;text-align:left;cursor:pointer;transition:border-color .15s,transform .15s;min-width:0}.city:hover{border-color:#c7c7cc;transform:translateY(-1px)}.city .t{display:flex;flex-direction:column;gap:1px}.city b{font-size:13px;font-weight:600;color:#1d1d1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.city strong{font-size:12.5px;font-weight:600;color:#3a3a3c;white-space:nowrap}.city span{font-size:11.5px;color:#86868b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.city i{display:block;height:3px;border-radius:2px;background:#ececf0;overflow:hidden}.city i::after{content:"";display:block;height:100%;width:var(--w);background:#1d1d1f;border-radius:2px}.city.top{background:#1d1d1f;border-color:#1d1d1f}.city.top b,.city.top strong{color:#fff}.city.top span{color:#a1a1a6}.city.top i{background:#3a3a3c}.city.top i::after{background:#fff}.sec{font-size:13px;font-weight:600;color:#1d1d1f;display:flex;justify-content:space-between;align-items:baseline}.sec small{font-weight:500;color:#86868b;font-size:12px}.route small{font-size:13px;font-weight:500;color:#86868b;letter-spacing:0}
+.acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:#86868b}.acts a,.acts button{padding:5px 10px;border-radius:999px;border:1px solid #e3e3e8;background:#fff;color:#1d1d1f;font:inherit;font-size:12px;font-weight:600;text-decoration:none;cursor:pointer}.acts a:hover,.acts button:hover{border-color:#c7c7cc}.acts button:disabled{opacity:.6;cursor:default}.xpl{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:16px;background:#fff;border:1px solid #e3e3e8}.xh{margin:4px 0 0;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#86868b}.xh.as{color:#b25000}.xr{display:grid;grid-template-columns:72px 1fr;gap:8px;font-size:13px;line-height:1.4}.xr span{color:#86868b}.xr b{font-weight:500;color:#1d1d1f}.cities{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:292px;overflow:auto;padding:1px 2px 1px 1px;scrollbar-width:thin}.cities.one .city span{display:none}.pickc{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;background:#1d1d1f;color:#fff;text-decoration:none}.pickc small{display:block;font-size:11px;color:#a1a1a6;font-weight:600;letter-spacing:.02em;text-transform:uppercase;margin-bottom:3px}.pickc b{font-size:16px;font-weight:700;display:block}.pickc span{font-size:12px;color:#c7c7cc}.pickc strong{font-size:20px;font-weight:700;white-space:nowrap}.city{display:flex;flex-direction:column;gap:5px;padding:9px 10px 8px;border-radius:14px;background:#fff;border:1px solid #ececf0;text-align:left;cursor:pointer;transition:border-color .15s,transform .15s;min-width:0}.city:hover{border-color:#c7c7cc;transform:translateY(-1px)}.city .t{display:flex;flex-direction:column;gap:1px}.city b{font-size:13px;font-weight:600;color:#1d1d1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.city strong{font-size:12.5px;font-weight:600;color:#3a3a3c;white-space:nowrap}.city span{font-size:11.5px;color:#86868b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.city i{display:block;height:3px;border-radius:2px;background:#ececf0;overflow:hidden}.city i::after{content:"";display:block;height:100%;width:var(--w);background:#1d1d1f;border-radius:2px}.city.top{background:#1d1d1f;border-color:#1d1d1f}.city.top b,.city.top strong{color:#fff}.city.top span{color:#a1a1a6}.city.top i{background:#3a3a3c}.city.top i::after{background:#fff}.sec{font-size:13px;font-weight:600;color:#1d1d1f;display:flex;justify-content:space-between;align-items:baseline}.sec small{font-weight:500;color:#86868b;font-size:12px}.route small{font-size:13px;font-weight:500;color:#86868b;letter-spacing:0}
 .months{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-items:end;height:92px}
 .months div{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;font-size:10px;color:#86868b}
 .months i{display:block;width:100%;border-radius:4px 4px 2px 2px;background:#e3e3e8;min-height:3px}
@@ -37,7 +37,7 @@
 .row .p{font-size:15px;font-weight:700;white-space:nowrap;text-align:right}.row .p em{display:block;font-style:normal;font-size:11px;font-weight:500;color:#86868b}.row .p em.top{color:#1a7f37;font-weight:600}
 .hint{font-size:13px;color:#6e6e73;line-height:1.5}
 .plan{grid-column:1/-1;display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:18px;background:#fff;border:1px solid #e3e3e8}
-.plan .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.plan label{min-width:0}.plan input:not([type=radio]):not([type=checkbox]),.plan select{width:100%;box-sizing:border-box}
+.plan .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.plan .three{display:grid;grid-template-columns:72px 72px minmax(0,1fr);gap:10px}.plan label{min-width:0}.plan input:not([type=radio]):not([type=checkbox]),.plan select{width:100%;box-sizing:border-box}
 .plan label{display:flex;flex-direction:column;gap:4px;font-size:13px}
 .plan label>span{font-size:12px;font-weight:600;color:#6e6e73}
 .plan input:not([type=radio]):not([type=checkbox]),.plan select{height:40px;border-radius:10px;border:1px solid #d9d9df;padding:0 10px;font:inherit;font-size:14px;color:#1d1d1f;background:#fbfbfd;min-width:0}
@@ -426,26 +426,63 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       return (p.geo = hit ? hit.GeoId : null);
     },
     // cheapest cities in a country from one airport (Skyscanner's own explore API, same as its "Explore China" page)
-    async radar(c, originGeo, destGeo, dates) {
-      const ck = `radar:${c.market}:${c.currency}:${originGeo}:${destGeo}:${JSON.stringify(dates)}`;
+    // Skyscanner's explore API (what its "Explore" pages use). dest "everywhere" returns countries, a country returns its cities.
+    // Prices follow the passengers/cabin asked for, and are round-trip totals when intent.roundTrip.
+    async radar(c, originGeo, destGeo, dates, intent = {}) {
+      const leg = (o, d) => ({ legOrigin: { "@type": "entity", entityId: o }, legDestination: d === "everywhere" ? { "@type": "everywhere" } : { "@type": "entity", entityId: d }, dates });
+      const legs = [leg(originGeo, destGeo)];
+      if (intent.roundTrip && destGeo !== "everywhere") legs.push({ legOrigin: { "@type": "entity", entityId: destGeo }, legDestination: { "@type": "entity", entityId: originGeo }, dates: { "@type": "anytime" } });
+      const childAges = [...Array(intent.children || 0).fill(8), ...Array(intent.infants || 0).fill(1)];
+      const cabin = { premiumeconomy: "PREMIUM_ECONOMY", business: "BUSINESS", first: "FIRST" }[intent.cabin] || "ECONOMY";
+      const ck = `radar2:${c.market}:${c.currency}:${originGeo}:${destGeo}:${JSON.stringify(dates)}:${intent.roundTrip ? 1 : 0}:${intent.adults || 1}:${childAges.join(",")}:${cabin}`;
       const hit = FLY.cache(ck);
       if (hit !== undefined) return hit;
       const r = await fetch("/g/radar/api/v2/web-unified-search/", {
         method: "POST", credentials: "include",
         headers: { "content-type": "application/json", accept: "application/json", "X-Skyscanner-ChannelId": "banana", "X-Skyscanner-Market": c.market, "X-Skyscanner-Locale": c.locale, "X-Skyscanner-Currency": c.currency },
-        body: JSON.stringify({ cabinClass: "ECONOMY", childAges: [], adults: 1, legs: [{ legOrigin: { "@type": "entity", entityId: originGeo }, legDestination: { "@type": "entity", entityId: destGeo }, dates }], options: { includePricingOptions: true } }),
+        body: JSON.stringify({ cabinClass: cabin, childAges, adults: intent.adults || 1, legs, options: { includePricingOptions: true } }),
       });
       if (r.status === 403 || r.status === 429) { const e = new Error("Skyscanner wants to check you're human. Open the check, solve it, then ask again."); e.verify = location.href; throw e; }
       if (!r.ok) return [];
       const j = await r.json();
-      const block = j.countryDestination || Object.values(j).find((v) => v && Array.isArray(v.results)) || {};
-      const out = (block.results || []).filter((x) => x.type === "LOCATION" && x.content && x.content.flightQuotes).map((x) => {
+      const block = j.countryDestination || j.everywhereDestination || Object.values(j).find((v) => v && Array.isArray(v.results)) || {};
+      const out = (block.results || []).filter((x) => x.type === "LOCATION" && x.content && x.content.flightQuotes && x.content.flightQuotes.cheapest).map((x) => {
         const l = x.content.location, q = x.content.flightQuotes;
         const sky = String(l.skyCode || "");
-        const code = sky.length === 4 ? (sky[0] === "C" ? sky.slice(1) : sky.slice(0, 3)) : sky; // CSHA -> SHA, HKGA -> HKG
-        return { city: l.name, code, cheapest: q.cheapest && q.cheapest.rawPrice, direct: q.direct && q.direct.rawPrice };
+        const code = l.type === "Nation" ? sky.toLowerCase() : sky.length === 4 ? (sky[0] === "C" ? sky.slice(1) : sky.slice(0, 3)) : sky; // CSHA -> SHA, HKGA -> HKG
+        return { city: l.name, code, geo: l.id, nation: l.type === "Nation", continent: l.continent && l.continent.code, cheapest: q.cheapest && q.cheapest.rawPrice, direct: q.direct && q.direct.rawPrice };
       });
       return FLY.cache(ck, out);
+    },
+    // what a place name means: a country (any in the world), a group of countries, or a list of airports
+    async side(q, c) {
+      const A = globalThis.RackrAsk;
+      const g = A.groupOf(q);
+      if (g) return { kind: "group", group: g };
+      if (A.regionOf(q)) return { kind: "airports", list: await FLY.places(q, c) };
+      const known = A.countryOf(q);
+      if (known) return { kind: "country", ctry: { ...known } };
+      if (!/^[A-Z]{3,4}$/.test(q) && !CITIES[q.toLowerCase().replace(/\s+(city|airport)$/, "")]) {
+        const list = await FLY.get(`/g/autosuggest-search/api/v1/search-flight/${c.market}/${c.locale}/${encodeURIComponent(q)}`).catch(() => []);
+        const h = (list || [])[0];
+        const n = (v) => String(v || "").toLowerCase().replace(/[^a-z]/g, "");
+        if (h && /^[A-Z]{2}$/.test(h.PlaceId) && !h.CityId && (n(h.PlaceName).startsWith(n(q)) || n(q).startsWith(n(h.PlaceName))))
+          return { kind: "country", ctry: { name: h.PlaceName, cc: h.PlaceId.toLowerCase(), geo: h.GeoId, airports: [] } };
+      }
+      return { kind: "airports", list: await FLY.places(q, c) };
+    },
+    async countryGeo(c, ctry) {
+      if (ctry.geo) return ctry.geo;
+      const list = await FLY.get(`/g/autosuggest-search/api/v1/search-flight/${c.market}/${c.locale}/${encodeURIComponent(ctry.name)}`).catch(() => []);
+      return (ctry.geo = ((list || []).find((h) => String(h.PlaceId).toLowerCase() === ctry.cc) || {}).GeoId || null);
+    },
+    // a foreign country as origin: its main airports
+    async countryAirports(c, ctry) {
+      if (ctry.airports && ctry.airports.length) return Promise.all(ctry.airports.map((code) => FLY.place(code, c)));
+      const list = await FLY.get(`/g/autosuggest-search/api/v1/search-flight/${c.market}/${c.locale}/${encodeURIComponent(ctry.name + " airport")}`).catch(() => []);
+      const hits = (list || []).filter((h) => h.CountryId === ctry.cc.toUpperCase() && /^[A-Z]{3}$/.test(h.PlaceId)).slice(0, 6);
+      if (!hits.length) throw new Error(`Couldn't find airports in ${ctry.name}. Try a city there.`);
+      return hits.map((h) => ({ id: h.PlaceId, code: h.PlaceId, name: h.CityName || h.PlaceName, geo: h.GeoId }));
     },
     async places(q, c) {
       const A = globalThis.RackrAsk;
@@ -489,12 +526,12 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (!intent.from) { const e = new Error("Which city or airport are you flying from?"); e.needFrom = true; throw e; }
       if (!intent.to) throw new Error('Tell me where to, e.g. "cheapest flight from Delhi to Goa this year".');
       progress("Finding airports…", 0.05);
-      let froms = await FLY.places(intent.from, c);
-      const tos = await FLY.places(intent.to, c);
-      // a whole country as destination: scout Skyscanner's country page from each origin, then check the cheapest routes across months
-      if (tos[0] && tos[0].country) {
-        const A = globalThis.RackrAsk, ctry = tos[0].country;
-        const { pairs, cities } = await FLY.scoutCountry(intent, c, froms, ctry, progress);
+      const fs = await FLY.side(intent.from, c), ts = await FLY.side(intent.to, c);
+      if (fs.kind === "group") throw new Error(`Flying from ${fs.group.name} is too broad. Pick a country or city to fly from.`);
+      let froms = fs.kind === "country" ? await FLY.countryAirports(c, fs.ctry) : fs.list;
+      // a country or a group of countries as destination: explore every city with fares, then check the cheapest routes across months
+      if (ts.kind === "country" || ts.kind === "group") {
+        const { pairs, cities, label } = await FLY.scout(intent, c, froms, ts, progress);
         let r;
         if (intent.roundTrip) {
           // round trip: cheapest route gets every month, routes 2-3 only its 4 cheapest months; merge all routes into one list
@@ -511,12 +548,13 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
           }
           best.sort((a, b) => a.price - b.price || a.date - b.date);
           r = { from: { ...froms[0] }, to: { ...pairs[0][1] }, months: [...monthMin].map(([m, min]) => ({ m, min })), best, currency: c.currency, intent };
-        } else r = await FLY.runMulti(intent, c, froms, tos, progress, pairs);
+        } else r = await FLY.runMulti(intent, c, froms, pairs.map((p) => p[1]), progress, pairs);
         r.cities = cities;
-        r.from.name = froms.length > 1 ? intent.from.replace(/\b\w/g, (x) => x.toUpperCase()) : froms[0].name;
-        r.to.name = ctry.name; r.to.country = ctry;
+        r.from.name = froms.length > 1 ? (fs.kind === "country" ? fs.ctry.name : intent.from.replace(/\b\w/g, (x) => x.toUpperCase())) : froms[0].name;
+        r.to.name = label; r.to.country = { name: label };
         return r;
       }
+      const tos = ts.list;
       if (!intent.roundTrip && (froms.length > 1 || tos.length > 1 || intent.dates)) return FLY.runMulti(intent, c, froms, tos, progress);
       const from = froms[0], to = tos[0];
       if (intent.roundTrip) return FLY.runReturn(intent, c, from, to, progress);
@@ -612,44 +650,59 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const label = origins.length > 1 ? intent.from.replace(/\b\w/g, (x) => x.toUpperCase()) : origins[0].name;
       return { origin: { name: label, multi: origins.length > 1, count: origins.length }, dests, currency: c.currency, intent, homeName, month: m0 };
     },
-    // which airport -> city routes into a country are cheapest: ask Skyscanner's explore API once per origin airport
-    // (every airport in the region, small ones too), then keep the 3 cheapest routes for the month-by-month check
-    async scoutCountry(intent, c, froms, ctry, progress) {
-      const geoList = await FLY.get(`/g/autosuggest-search/api/v1/search-flight/${c.market}/${c.locale}/${encodeURIComponent(ctry.name)}`).catch(() => []);
-      const cg = ((geoList || []).find((h) => String(h.PlaceId).toLowerCase() === ctry.cc) || {}).GeoId;
+    // which airport -> city routes are cheapest, from every origin airport (small ones too).
+    // country: one explore call per origin. group (Europe, Gulf...): "everywhere" per origin -> best countries -> their cities.
+    // Keeps the 3 cheapest routes for the month-by-month check, and every city for the grid.
+    async scout(intent, c, froms, ts, progress) {
       const m0 = intent.dates ? (() => { const d = new Date(intent.dates[0]); return [d.getFullYear(), d.getMonth() + 1]; })() : intent.monthSet && intent.months.length === 1 ? intent.months[0].split("-").map(Number) : null;
       const dates = m0 ? { "@type": "month", year: String(m0[0]), month: String(m0[1]).padStart(2, "0") } : { "@type": "anytime" };
-      const found = [];
-      if (cg) {
+      const price = (x) => (intent.directOnly ? x.direct : x.cheapest);
+      const pool = async (items, fn, label) => {
         let done = 0;
-        for (let i = 0; i < froms.length && !S.stop; i += 4) {
-          await Promise.all(froms.slice(i, i + 4).map(async (o) => {
-            const og = await FLY.geo(o, c);
-            const list = og ? await FLY.radar(c, og, cg, dates).catch((e) => { if (/human/.test(e.message)) throw e; return []; }) : [];
-            for (const x of list) {
-              const p = intent.directOnly ? x.direct : x.cheapest;
-              if (p && x.code) found.push({ origin: o, city: x.city, code: x.code, price: p });
-            }
-            progress(`Checked ${++done} of ${froms.length} airports for ${ctry.name}…`, 0.05 + (done / froms.length) * 0.45);
-          }));
+        for (let i = 0; i < items.length && !S.stop; i += 4) {
+          await Promise.all(items.slice(i, i + 4).map(async (it) => { await fn(it); progress(`${label} ${++done} of ${items.length}…`, 0.05 + (done / items.length) * 0.45); }));
           await new Promise((r) => setTimeout(r, 200 + Math.random() * 200));
         }
+      };
+      const human = (e) => { if (/human/.test(e.message)) throw e; return []; };
+      let targets, label;
+      if (ts.kind === "country") {
+        const geo = await FLY.countryGeo(c, ts.ctry);
+        if (!geo) throw new Error(`Couldn't find ${ts.ctry.name} on Skyscanner.`);
+        targets = [{ name: ts.ctry.name, geo, origins: froms }];
+        label = ts.ctry.name;
+      } else {
+        const g = ts.group; label = g.name;
+        const byNation = new Map();
+        await pool(froms, async (o) => {
+          const og = await FLY.geo(o, c); if (!og) return;
+          for (const x of await FLY.radar(c, og, "everywhere", dates, { ...intent, roundTrip: false }).catch(human)) {
+            if (!x.nation || !price(x) || !(g.continent ? x.continent === g.continent : g.ccs.includes(x.code))) continue;
+            const e = byNation.get(x.code) || { name: x.city, geo: x.geo, best: [] };
+            e.best.push([price(x), o]); byNation.set(x.code, e);
+          }
+        }, `Checking ${g.name} from airport`);
+        // the 5 cheapest countries, each explored from its 4 cheapest origins
+        targets = [...byNation.values()].map((e) => ({ ...e, min: Math.min(...e.best.map((b) => b[0])), origins: e.best.sort((a, b) => a[0] - b[0]).slice(0, 4).map((b) => b[1]) })).sort((a, b) => a.min - b.min).slice(0, 5);
+        if (!targets.length) throw new Error(`No fares to ${g.name} from ${froms.length > 1 ? "those airports" : froms[0].name} right now. Try another month.`);
       }
+      const found = [];
+      const jobs = targets.flatMap((t) => t.origins.map((o) => [t, o]));
+      await pool(jobs, async ([t, o]) => {
+        const og = await FLY.geo(o, c); if (!og) return;
+        for (const x of await FLY.radar(c, og, t.geo, dates, intent).catch(human)) if (price(x) && x.code && !x.nation) found.push({ origin: o, city: x.city, code: x.code, price: price(x), country: t.name });
+      }, ts.kind === "group" ? "Exploring cities, route" : "Checked airport");
       found.sort((a, b) => a.price - b.price);
-      // cheapest per city, so every destination in the country shows up, not just the winner
       const cities = [];
-      for (const f of found) if (!cities.some((x) => x.code === f.code)) cities.push({ city: f.city, code: f.code, price: f.price, origin: { code: f.origin.code, name: f.origin.name } });
+      for (const f of found) if (!cities.some((x) => x.code === f.code)) cities.push({ city: f.city, code: f.code, price: f.price, country: ts.kind === "group" ? f.country : null, rt: !!intent.roundTrip, origin: { code: f.origin.code, name: f.origin.name } });
       const pairs = [];
       for (const f of found) {
         if (pairs.length >= 3) break;
         if (pairs.some(([o, t]) => o.code === f.origin.code && t.code === f.code)) continue;
         pairs.push([f.origin, { id: f.code, code: f.code, name: f.city }]);
       }
-      if (!pairs.length) {
-        if (cg) throw new Error(`No fares from ${froms.length > 1 ? "any of those " + froms.length + " airports" : froms[0].name} to ${ctry.name} right now. Try another month.`);
-        for (const o of froms.slice(0, 3)) pairs.push([o, { id: ctry.airports[0], code: ctry.airports[0], name: ctry.airports[0] }]);
-      }
-      return { pairs, cities: cities.slice(0, 80) };
+      if (!pairs.length) throw new Error(`No fares from ${froms.length > 1 ? "any of those " + froms.length + " airports" : froms[0].name} to ${label} right now. Try another month.`);
+      return { pairs, cities: cities.slice(0, 100), label };
     },
     // cheapest fare per day for one direction across months: Map(dateKey -> {date, price, direct, airline, seen})
     async oneWay(c, a, b, months, intent, label, step, total) {
@@ -715,7 +768,20 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const ymd = (x) => `${String(x.getFullYear()).slice(2)}${String(x.getMonth() + 1).padStart(2, "0")}${String(x.getDate()).padStart(2, "0")}`;
       const rt = d.ret ? `${ymd(d.ret)}/` : "";
       const fc = (d.route ? d.route.from : r.from).code.toLowerCase(), tc = (d.route ? d.route.to : r.to).code.toLowerCase();
-      return `${location.origin}/transport/flights/${fc}/${tc}/${ymd(d.date)}/${rt}?adultsv2=1&cabinclass=economy&rtn=${d.ret ? 1 : 0}${r.intent.directOnly ? "&preferdirects=true" : ""}`;
+      const it = r.intent || {};
+      const kids = [...Array(it.children || 0).fill(8), ...Array(it.infants || 0).fill(1)];
+      return `${location.origin}/transport/flights/${fc}/${tc}/${ymd(d.date)}/${rt}?adultsv2=${it.adults || 1}${kids.length ? `&childrenv2=${kids.join("|")}` : ""}&cabinclass=${it.cabin || "economy"}&rtn=${d.ret ? 1 : 0}${it.directOnly ? "&preferdirects=true" : ""}`;
+    },
+    // same trip on Google Flights / MakeMyTrip, to compare
+    compare(r, d) {
+      const it = r.intent || {}, rt = d.route || { from: r.from, to: r.to };
+      const iso = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+      const dmy = (x) => `${String(x.getDate()).padStart(2, "0")}/${String(x.getMonth() + 1).padStart(2, "0")}/${x.getFullYear()}`;
+      const pax = (it.adults || 1) + (it.children || 0);
+      const g = `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${rt.from.code} to ${rt.to.code} on ${iso(d.date)}${d.ret ? ` returning ${iso(d.ret)}` : " one way"}${pax > 1 ? ` for ${pax} passengers` : ""}${it.cabin && it.cabin !== "economy" ? ` ${it.cabin} class` : ""}`)}`;
+      const cab = { premiumeconomy: "PE", business: "B", first: "F" }[it.cabin] || "E";
+      const m = `https://www.makemytrip.com/flight/search?itinerary=${rt.from.code}-${rt.to.code}-${dmy(d.date)}${d.ret ? `_${rt.to.code}-${rt.from.code}-${dmy(d.ret)}` : ""}&tripType=${d.ret ? "R" : "O"}&paxType=A-${it.adults || 1}_C-${it.children || 0}_I-${it.infants || 0}&intl=true&cabinClass=${cab}`;
+      return { google: g, mmt: m };
     },
   };
   const C = (code, name, ...alias) => [code, name, alias];
@@ -966,6 +1032,11 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     if (it.roundTrip) { got.push(["Trip", "round trip"]); (it.stayGiven ? got : assumed).push(["Stay", `${it.stay} nights${it.stayGiven ? "" : " (you didn't say how long)"}${ai.has("stay") ? ", guessed by AI" : ""}`]); }
     else assumed.push(["Trip", "one-way (you didn't say return)"]);
     if (it.directOnly) got.push(["Stops", "direct only"]); else assumed.push(["Stops", "any number of stops"]);
+    const pax = `${it.adults || 1} adult${(it.adults || 1) > 1 ? "s" : ""}${it.children ? `, ${it.children} child${it.children > 1 ? "ren" : ""}` : ""}${it.infants ? `, ${it.infants} infant${it.infants > 1 ? "s" : ""}` : ""}`;
+    (it.paxGiven ? got : assumed).push(["People", it.paxGiven ? pax : "1 adult (you didn't say how many)"]);
+    const cabs = { economy: "economy", premiumeconomy: "premium economy", business: "business", first: "first class" };
+    (it.cabinGiven ? got : assumed).push(["Cabin", it.cabinGiven ? cabs[it.cabin] : "economy"]);
+    if (it.weekends) got.push(["Days", it.roundTrip ? "weekend trips: leave Fri or Sat" : "weekends only"]);
     if (it.maxPrice) got.push(["Budget", `under ${Number(it.maxPrice).toLocaleString()}`]);
     if (it.visaFree) got.push(["Visa", "no prior visa needed (Indian passport)"]);
     const box = document.createElement("div"); box.className = "xpl";
@@ -996,6 +1067,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       <div class="two dr"><label><span>Earliest departure</span><input type="date" name="d0"></label><label><span>Latest departure</span><input type="date" name="d1"></label></div>
       <div class="two"><label><span>Trip</span><select name="trip"><option value="one">One-way</option><option value="rt">Round trip</option></select></label>
       <label class="nt"><span>Nights away</span><input type="number" name="stay" min="1" max="30"></label></div>
+      <div class="three"><label><span>Adults</span><input type="number" name="adults" min="1" max="9"></label><label><span>Children</span><input type="number" name="children" min="0" max="8"></label><label><span>Cabin</span><select name="cabin"><option value="economy">Economy</option><option value="premiumeconomy">Premium economy</option><option value="business">Business</option><option value="first">First</option></select></label></div>
       <label class="chk"><input type="checkbox" name="direct"> Direct flights only</label>
       <label class="chk vz"><input type="checkbox" name="visa"> Only countries with no prior visa (Indian passport)</label>
       <p class="hint">Regions work too: North India (every airport incl. Noida and Hindon), South, West, East India, Delhi NCR, UP, Punjab, Rajasthan.</p>
@@ -1021,6 +1093,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     f.querySelector(".addb").onclick = () => { const v = el.dadd.value; if (v && !days.includes(v)) { days.push(v); drawChips(); } el.dadd.value = ""; };
     el.month.value = it.monthSet ? it.months[0] : ""; el.visa.checked = !!it.visaFree;
     el.trip.value = it.roundTrip ? "rt" : "one"; el.stay.value = it.stay || 7; el.direct.checked = !!it.directOnly;
+    el.adults.value = it.adults || 1; el.children.value = it.children || 0; el.cabin.value = it.cabin || "economy";
     const today = iso(new Date()); el.d0.min = today; el.d1.min = today; el.dadd.min = today;
     const sync = () => {
       f.querySelector(".dr").style.display = el.when.value === "range" ? "" : "none";
@@ -1036,6 +1109,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const n = { ...it };
       n.from = el.from.value.trim(); n.to = el.to.value.trim(); n.explore = !n.to; n.scope = el.scope.value;
       n.roundTrip = el.trip.value === "rt"; n.stay = Math.max(1, +el.stay.value || 7); n.directOnly = el.direct.checked; n.visaFree = el.visa.checked;
+      n.adults = Math.max(1, Math.min(9, +el.adults.value || 1)); n.children = Math.max(0, Math.min(8, +el.children.value || 0)); n.cabin = el.cabin.value;
       if (!n.from) { el.from.focus(); return; }
       if (el.when.value === "days" && days.length) {
         const list = days.slice().sort().map((d) => new Date(d + "T00:00:00").toDateString());
@@ -1128,6 +1202,22 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     sm.className = "from";
     head.appendChild(sm);
     wrap.appendChild(head);
+    if (r.best[0]) {
+      // compare the cheapest find elsewhere, or watch it for a price drop
+      const b0 = r.best[0], cmp = FLY.compare(r, b0), rt0 = b0.route || { from: r.from, to: r.to };
+      const acts = document.createElement("div"); acts.className = "acts";
+      acts.innerHTML = '<span>Compare</span><a class="g" target="_blank" rel="noopener">Google Flights</a><a class="m" target="_blank" rel="noopener">MakeMyTrip</a><button type="button" class="w">Watch price</button>';
+      acts.querySelector(".g").href = cmp.google; acts.querySelector(".m").href = cmp.mmt;
+      const wb = acts.querySelector(".w");
+      wb.onclick = async () => {
+        const mk = `${b0.date.getFullYear()}-${String(b0.date.getMonth() + 1).padStart(2, "0")}`;
+        const watch = { id: `${rt0.from.code}-${rt0.to.code}-${mk}-${b0.ret ? "rt" : "ow"}`, from: rt0.from.code, fromName: rt0.from.name, to: rt0.to.code, toName: rt0.to.name, month: mk, rt: !!b0.ret, stay: r.intent.stay, price: b0.live || b0.price, currency: r.currency, market: FLY.culture().market, locale: FLY.culture().locale, host: location.origin, link: FLY.link(r, b0), added: Date.now() };
+        const res = await chrome.runtime.sendMessage({ type: "watch:add", watch }).catch(() => null);
+        wb.textContent = res && res.ok ? "Watching" : "Couldn't watch"; wb.disabled = true;
+        if (res && res.ok) progress(`Watching ${rt0.from.name} → ${rt0.to.name} in ${monthName(mk)}. Rackr checks every 6 hours and notifies you if it drops below ${cur(watch.price)}.`, 1);
+      };
+      wrap.appendChild(acts);
+    }
     if (r.cities && r.cities.length > 1 && r.best[0]) {
       // the answer first: cheapest date on the cheapest route
       const b0 = r.best[0], rt0 = b0.route || { from: r.from, to: r.to };
@@ -1146,8 +1236,8 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const sec = document.createElement("div"); sec.className = "sec";
       sec.innerHTML = "<span></span><small></small>";
       sec.firstChild.textContent = `All ${r.cities.length} destinations in ${r.to.country ? r.to.country.name : r.to.name}`;
-      sec.lastChild.textContent = "one-way fares · tap for dates";
-      const box = document.createElement("div"); box.className = "cities" + (new Set(r.cities.map((x) => x.origin.code)).size === 1 ? " one" : "");
+      sec.lastChild.textContent = `${r.cities[0].rt ? "round-trip" : "one-way"} fares${(r.intent.adults || 1) + (r.intent.children || 0) > 1 ? ", all passengers" : ""} · tap for dates`;
+      const box = document.createElement("div"); box.className = "cities" + (new Set(r.cities.map((x) => x.origin.code)).size === 1 && !r.cities.some((x) => x.country) ? " one" : "");
       const lo = r.cities[0].price, hi = Math.max(lo + 1, ...r.cities.map((x) => x.price));
       r.cities.forEach((x, i) => {
         const a = document.createElement("button");
@@ -1155,7 +1245,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         a.innerHTML = `<div class="t"><b></b><strong></strong></div><span></span><i></i>`;
         a.querySelector("b").textContent = x.city;
         a.querySelector("strong").textContent = cur(x.price);
-        a.querySelector("span").textContent = `from ${x.origin.name}`;
+        a.querySelector("span").textContent = [x.country, `from ${x.origin.name}`].filter(Boolean).join(" · ");
         a.querySelector("i").style.setProperty("--w", `${Math.round(100 - ((x.price - lo) / (hi - lo)) * 85)}%`);
         a.title = `${x.origin.name} → ${x.city}: ${cur(x.price)} (recent fare)`;
         a.addEventListener("click", () => ask(`${x.origin.name} to ${x.city}${r.intent.roundTrip ? ` return ${r.intent.stay} nights` : ""}`, { intent: { ...r.intent, from: x.origin.code, to: x.city, dates: undefined, blocked: undefined, partialOk: undefined, capped: undefined }, confirmed: true }));
@@ -1212,7 +1302,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       wrap.appendChild(list);
       const note = document.createElement("p");
       note.className = "hint";
-      note.textContent = "Live = just checked on Skyscanner, bookable now. Approx = fares other people saw recently; they can be stale, so Rackr live-checks the top dates and re-ranks by the real price.";
+      note.textContent = "Live = just checked on Skyscanner, bookable now. Approx = fares other people saw recently; they can be stale, so Rackr live-checks the top dates and re-ranks by the real price." + (((r.intent.adults || 1) + (r.intent.children || 0) > 1 || (r.intent.cabin && r.intent.cabin !== "economy")) ? " Approx date prices are for 1 adult in economy (that's all Skyscanner's calendar has); live prices and the city grid use your passengers and cabin." : "");
       wrap.appendChild(note);
       if (r.best.length < 4 && !r.intent.dates) {
         // thin cached data (small airports, rare routes): say so instead of pretending this is the full picture
