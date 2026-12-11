@@ -98,6 +98,7 @@ export default function App() {
           <a href="#" className="flex items-center gap-2 text-[17px] font-semibold tracking-tight"><img src="/rackr/icon.png" alt="" className="size-6 rounded-md" />Rackr</a>
           <div className="hidden items-center gap-7 text-[13px] text-neutral-400 md:flex">
             <a href="#how" className="hover:text-white">How it works</a>
+            <a href="#video" className="hover:text-white">Video</a>
             <a href="#features" className="hover:text-white">Features</a>
             <a href="#install" className="hover:text-white">Install</a>
             <a href={REPO} className="hover:text-white">GitHub</a>
@@ -146,6 +147,21 @@ export default function App() {
           <div className="[perspective:1400px]">
             <Panel />
             <p className="mt-4 text-center text-[12px] text-neutral-500">A real Rackr search on Skyscanner, 11 Dec 2026. Prices change.</p>
+          </div>
+        </div>
+      </section>
+
+      {/* video */}
+      <section id="video" className="px-5 py-24">
+        <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[1fr_auto]">
+          <div className="reveal">
+            <p className="text-[13px] font-semibold tracking-wider text-neutral-500 uppercase">See it in 30 seconds</p>
+            <h2 className="mt-3 text-[38px] leading-[1.08] font-semibold tracking-[-0.03em] text-white sm:text-[48px]">One question. 119 airports. One answer.</h2>
+            <p className="mt-5 max-w-lg text-[17px] leading-relaxed text-neutral-400">Searching city by city takes an evening. Rackr reads your request, shows what it understood, checks every airport and every destination, and puts the cheapest on top.</p>
+            <a href="/rackr/rackr-launch.mp4" download className="mt-8 inline-flex items-center gap-2 rounded-full border border-white/15 px-5 py-2.5 text-[14px] font-semibold text-white transition hover:border-white/40"><LuDownload className="size-4" />Download the video</a>
+          </div>
+          <div className="reveal mx-auto w-[300px] rounded-[44px] border border-white/10 bg-neutral-950 p-2.5 shadow-[0_40px_120px_-20px_rgba(0,0,0,.9)] sm:w-[340px]">
+            <video className="aspect-[9/16] w-full rounded-[36px] bg-black" src="/rackr/rackr-launch.mp4" poster="/rackr/rackr-launch-poster.jpg" autoPlay muted loop playsInline controls preload="metadata" />
           </div>
         </div>
       </section>
