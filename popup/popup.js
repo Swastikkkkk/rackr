@@ -19,13 +19,14 @@
     return {
       minDisc: lo, maxDisc: hi, minPrice: d.minPrice ? +d.minPrice : "", maxPrice: d.maxPrice ? +d.maxPrice : "",
       sort: d.sort, include: d.include || "", exclude: d.exclude || "",
-      onlyDiscounted: !!d.onlyDiscounted, hideOthers: !!d.hideOthers,
+      onlyDiscounted: !!d.onlyDiscounted, hideOthers: !!d.hideOthers, minRating: +d.minRating || 0,
     };
   }
   function setForm(f) {
     for (const [k, v] of Object.entries({ ...defaults, ...f })) {
       const el = form.elements[k];
       if (!el) continue;
+      if (el instanceof RadioNodeList) { for (const r of el) r.checked = String(+r.value) === String(+v || 0); continue; }
       if (el.type === "checkbox") el.checked = !!v; else el.value = v ?? "";
     }
     paintRange();
@@ -82,6 +83,18 @@
     paintRange();
     $("deep").textContent = s.deep ? "Rescan" : s.canDeep ? "Scan every page of this sale" : "Load more products (auto-scroll)";
     $("site").textContent = `${s.site} · ${s.deep ? "full catalog" : "this page"}`;
+    const rated = (s.rated || 0) >= Math.max(3, s.count * 0.3);
+    $("sRateBox").hidden = !rated; $("rateSet").hidden = !rated;
+    if (rated) $("sRate").textContent = `${s.avgRating}★`;
+    form.querySelectorAll("option.rated").forEach((o) => (o.hidden = !rated));
+    $("stats").classList.toggle("four", rated);
+    // listings without sales (hotels, restaurants): rating sorts first, sale filters off
+    if (!s.discounted) form.elements.onlyDiscounted.checked = false;
+    document.body.classList.toggle("nosale", !s.discounted && s.count > 0);
+    $("sCount").nextElementSibling.textContent = { stays: "stays", food: "places" }[document.body.dataset.kind] || "results";
+    $("sLow").textContent = s.minPrice ? `${s.currency || ""}${Math.round(s.minPrice).toLocaleString()}` : "–";
+    if (rated && !s.discounted) form.elements.sort.value = "best";
+    $("fSummary").textContent = rated && !s.discounted ? "no sale prices here, sorting by value" : `${s.discounted} on sale`;
   }
 
   async function send(msg) {
@@ -107,12 +120,19 @@
   $("reset").onclick = async () => { await send({ type: "reset" }).catch(() => {}); $("note").textContent = "Page reset"; };
 
   function setupAsk(s) {
-    const ex = s.flights
-      ? ["Cheapest flight Delhi to Goa this year", "Mumbai to Dubai direct, Feb to Apr", "Bangalore to Kolkata weekends under 5000"]
-      : aiOk ? ["Find the 5 best deals over 60% off", "Search for linen shirts under 1500", "Compare the top 3 cheapest options"] : ["Between 60 and 90% off", "Under 1500 with max discount", "Biggest savings, no kids"];
+    const host = (s.site || "").toLowerCase();
+    const kind = s.flights ? "flights" : /booking|airbnb|agoda|oyo|expedia|hotels|trivago|makemytrip|goibibo|cleartrip/.test(host) ? "stays" : /zomato|swiggy|ubereats|doordash|deliveroo|zepto|blinkit|instamart|bigbasket/.test(host) ? "food" : "shop";
+    const EX = {
+      flights: ["india to china, cheapest", "delhi to goa weekend trip", "mumbai to europe in may, 2 adults"],
+      stays: ["4.5+ under 5000 a night", "best value stays", "most reviewed, under 8000"],
+      food: ["4+ stars under 300", "best value near me", "most reviewed, no pizza"],
+      shop: aiOk ? ["60%+ off, best rated", "linen shirts under 1500", "best value under 2000"] : ["Between 60 and 90% off", "Under 1500 with max discount", "4 stars and up, best value"],
+    };
+    const ex = EX[kind];
+    document.body.dataset.kind = kind;
     if (s.flights) {
       document.body.classList.add("fly");
-      $("q").placeholder = "Delhi to Goa, cheapest this year";
+      $("q").placeholder = "india to china, cheapest any day";
       $("site").textContent = `${s.site} · flight search across months`;
     }
     $("examples").innerHTML = "";

@@ -8,9 +8,12 @@
 <body>
   <main>
     <header>
-      <div>
-        <h1>Rackr</h1>
-        <p id="site">Reading this page…</p>
+      <div class="brand">
+        <img src="../icons/48.png" alt="" width="28" height="28">
+        <div>
+          <h1>Rackr</h1>
+          <p id="site">Reading this page…</p>
+        </div>
       </div>
       <button id="reset" class="icon" title="Reset page" aria-label="Reset page">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
@@ -28,15 +31,18 @@
 
     <section class="stats" id="stats" hidden>
       <div><b id="sCount">0</b><span>products</span></div>
-      <div><b id="sSale">0</b><span>on sale</span></div>
-      <div><b id="sMax">0%</b><span>best deal</span></div>
+      <div class="sale"><b id="sSale">0</b><span>on sale</span></div>
+      <div class="sale"><b id="sMax">0%</b><span>best deal</span></div>
+      <div class="nos"><b id="sLow">0</b><span>lowest price</span></div>
+      <div id="sRateBox" hidden><b id="sRate">0</b><span>avg rating</span></div>
     </section>
     <div class="spark" id="spark" aria-hidden="true"></div>
 
     <section class="presets" id="presets" aria-label="Saved filters"></section>
 
-    <form id="f">
-      <fieldset>
+    <form id="f" class="card">
+      <div class="cardHead"><b>Filters</b><span id="fSummary"></span></div>
+      <fieldset class="sale">
         <legend>Discount <output id="dOut">0% to 100%</output></legend>
         <div class="dual">
           <input type="range" id="minDisc" name="minDisc" min="0" max="100" step="5" value="0" aria-label="Minimum discount">
@@ -50,12 +56,25 @@
         <label><span>Max price</span><input name="maxPrice" type="number" min="0" inputmode="numeric" placeholder="Any"></label>
       </fieldset>
 
+      <fieldset id="rateSet" hidden>
+        <legend>Rating</legend>
+        <div class="seg">
+          <label><input type="radio" name="minRating" value="0" checked><span>Any</span></label>
+          <label><input type="radio" name="minRating" value="3.5"><span>3.5+</span></label>
+          <label><input type="radio" name="minRating" value="4"><span>4+</span></label>
+          <label><input type="radio" name="minRating" value="4.5"><span>4.5+</span></label>
+        </div>
+      </fieldset>
+
       <label><span>Sort by</span>
         <select name="sort">
           <option value="disc">Highest discount first</option>
           <option value="savings">Biggest savings (amount)</option>
           <option value="low">Price: low to high</option>
           <option value="high">Price: high to low</option>
+          <option value="best" class="rated">Best value (rating, reviews, price)</option>
+          <option value="rating" class="rated">Highest rated</option>
+          <option value="reviews" class="rated">Most reviewed</option>
           <option value="">Page order</option>
         </select>
       </label>
@@ -67,7 +86,7 @@
       </details>
 
       <div class="toggles">
-        <label class="sw"><input type="checkbox" name="onlyDiscounted" checked><i></i><span>Only items on sale</span></label>
+        <label class="sw sale"><input type="checkbox" name="onlyDiscounted" checked><i></i><span>Only items on sale</span></label>
         <label class="sw"><input type="checkbox" name="hideOthers" checked><i></i><span>Hide the rest on the page</span></label>
       </div>
 

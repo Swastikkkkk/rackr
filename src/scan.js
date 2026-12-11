@@ -233,6 +233,20 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     return (a?.title || card.querySelector("a")?.textContent || "").trim().replace(/\s+/g, " ").slice(0, 140);
   }
 
+  // star rating (out of 5) and review count from a card: Amazon, Flipkart, Myntra, Zomato, Swiggy, Booking (out of 10), Airbnb, Google...
+  function ratingOf(card, text) {
+    let r = null, n = null;
+    for (const el of card.querySelectorAll("[aria-label],[title],[class*=rating i],[class*=star i],[data-testid*=rating i],[itemprop=ratingValue],[class*=review-score i],[class*=score i]")) {
+      const a = `${el.getAttribute("aria-label") || ""} ${el.getAttribute("title") || ""} ${el.getAttribute("content") || ""} ${el.children.length < 4 ? el.textContent : ""}`;
+      const m = a.match(/(\d(?:[.,]\d{1,2})?)\s*(?:out of|\/|of)\s*(5|10)\b/i) || a.match(/\brat(?:ed|ing)[: ]*(\d(?:[.,]\d)?)\b/i) || a.match(/\bscored?\s*(\d{1,2}(?:[.,]\d)?)\b/i) || (/rating|star|score/i.test(el.className + (el.getAttribute("data-testid") || "")) && a.trim().match(/^(\d(?:[.,]\d)?)\b/));
+      if (m) { let v = parseFloat(m[1].replace(",", ".")); const scale = +(m[2] || 0) || (v > 5 && v <= 10 ? 10 : 5); if (scale === 10) v = v / 2; if (v > 0 && v <= 5) { r = Math.round(v * 10) / 10; break; } }
+    }
+    if (r == null) { const m = text.match(/(?:^|\s)([1-5][.,]\d)\s*(?:★|⭐|stars?\b|\(|\n\s*\(?[\d,.]+k?\s*\)?\s*(?:ratings?|reviews?))/i) || text.match(/(?:★|⭐)\s*([1-5](?:[.,]\d)?)/); if (m) r = parseFloat(m[1].replace(",", ".")); }
+    const rv = text.match(/([\d,.]+)\s*(k|l|lakh)?\+?\s*(?:ratings?|reviews?|votes?)\b/i) || (r != null ? text.match(/\(\s*([\d,.]+)\s*(k|l)?\s*\)/i) : null);
+    if (rv) { n = parseFloat(rv[1].replace(/,/g, "")); if (/^k$/i.test(rv[2] || "")) n *= 1000; if (/^(l|lakh)$/i.test(rv[2] || "")) n *= 100000; n = Math.round(n); if (!(n > 0 && n < 5e8)) n = null; }
+    return { rating: r, reviews: n };
+  }
+
   function extract() {
     try { return extractInner(); } catch (e) { console.warn("[rackr]", e); return []; }
   }
@@ -279,7 +293,8 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (seen.has(key)) continue;
       seen.add(key);
       S.currency = S.currency || currency;
-      products.push({ id: key, title, url, img: src, price, original, discount, currency, el: card, desc: text.slice(0, 300) });
+      const { rating, reviews } = ratingOf(card, text);
+      products.push({ id: key, title, url, img: src, price, original, discount, currency, rating, reviews, el: card, desc: text.slice(0, 300) });
     }
     return products;
   }

@@ -84,6 +84,7 @@
       if (d < minD || d > maxD) return false;
       if (f.onlyDiscounted && !d) return false;
       if (p.price != null && (p.price < minP || p.price > maxP)) return false;
+      if (+f.minRating && !((p.rating || 0) >= +f.minRating)) return false;
       if (inc.length || exc.length || all.length) {
         const hay = norm(`${p.title} ${p.desc || ""} ${p.color || ""} ${p.category || ""}`);
         if (inc.length && !inc.some((t) => hit(hay, t))) return false;
@@ -99,7 +100,14 @@
       savings: (a, b) => save(b) - save(a),
       low: (a, b) => (a.price ?? Infinity) - (b.price ?? Infinity),
       high: (a, b) => (b.price || 0) - (a.price || 0),
+      rating: (a, b) => (b.rating || 0) - (a.rating || 0) || (b.reviews || 0) - (a.reviews || 0),
+      reviews: (a, b) => (b.reviews || 0) - (a.reviews || 0),
+      // well-rated AND trusted AND cheap: rating pulled toward 3.5 when there are few reviews, divided by relative price
+      best: (a, b) => best(b) - best(a),
     };
+    const prices = rows.map((p) => p.price).filter(Boolean).sort((x, y) => x - y);
+    const mid = prices[Math.floor(prices.length / 2)] || 1;
+    function best(p) { const n = p.reviews || 0, r = p.rating || 3; const bayes = (r * n + 3.3 * 100) / (n + 100); return bayes / Math.pow((p.price || mid) / mid, 0.3); }
     if (sorters[f.sort]) rows = rows.slice().sort(sorters[f.sort]);
     return rows;
   }
@@ -112,6 +120,9 @@
       discounted: on.length,
       maxDiscount: on.length ? Math.max(...on) : 0,
       avgDiscount: on.length ? Math.round(on.reduce((a, b) => a + b, 0) / on.length) : 0,
+      rated: products.filter((p) => p.rating).length,
+      minPrice: (() => { const ps = products.map((p) => p.price).filter(Boolean); return ps.length ? Math.min(...ps) : 0; })(),
+      avgRating: (() => { const r = products.filter((p) => p.rating); return r.length ? Math.round((r.reduce((a, p) => a + p.rating, 0) / r.length) * 10) / 10 : 0; })(),
       buckets: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90].map((lo) => ds.filter((d) => d >= lo && d < lo + 10 && (lo || d)).length),
     };
   }

@@ -10,7 +10,7 @@ h1{font-size:24px;font-weight:700;letter-spacing:-.03em}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .icon{display:grid;place-items:center;width:32px;height:32px;border-radius:999px;background:var(--soft)}
 .icon svg{width:15px;height:15px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stats.four{grid-template-columns:repeat(4,1fr)}.stats.four b{font-size:17px}
 .stats div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column}
 .stats b{font-size:20px;font-weight:700;letter-spacing:-.02em}
 .stats span{font-size:11px;color:var(--mute)}
@@ -77,3 +77,24 @@ body.fly #f,body.fly #stats,body.fly #spark,body.fly #presets{display:none!impor
 .ai .primary.sm{align-self:flex-end;margin-top:4px}
 
 .upd{display:block;margin:-4px 0 10px;padding:9px 12px;border-radius:12px;background:#1d1d1f;color:#fff;font-size:12.5px;font-weight:600;text-decoration:none;text-align:center}
+
+/* layout refresh */
+.brand{display:flex;align-items:center;gap:10px}.brand img{border-radius:8px}
+h1{font-size:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.cardHead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:-2px}.cardHead b{font-size:14px}.cardHead span{font-size:12px;color:var(--mute)}
+.card details{background:var(--bg)}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:3px;border-radius:11px;background:var(--soft)}
+.seg label{flex-direction:row;margin:0;cursor:pointer}.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:block!important;width:100%;margin:0!important;text-align:center;padding:6px 0;border-radius:8px;font-size:12.5px!important;font-weight:600!important;color:var(--mute)!important}
+.seg input:checked+span{background:var(--card);color:var(--ink)!important;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg input:focus-visible+span{outline:2px solid var(--blue)}
+.ask{padding:6px;border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.ask input{font-size:15px}
+.ask .mic,.ask .go{width:36px;height:36px;border-radius:11px}
+main{gap:12px}
+.nos{display:none!important}
+body.nosale .sale,body.nosale #spark,body.nosale #presets{display:none!important}
+body.nosale .nos{display:flex!important}
+body.nosale .stats{grid-template-columns:repeat(3,1fr)!important}
+.note:empty{display:none}

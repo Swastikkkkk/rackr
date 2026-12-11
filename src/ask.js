@@ -279,6 +279,12 @@
     if ((m = t.match(/(?:above|over|more than|min(?:imum)? price) (?:rs |\$ ?)?([\d,]+k?)(?! ?%)/))) f.minPrice = NUM(m[1]);
     if (/cheapest|lowest price|sasta|low to high/.test(t)) f.sort = "low";
     if (/biggest saving|most saving|save the most/.test(t)) f.sort = "savings";
+    // ratings: "4 stars and up", "rated 4.5+", "best rated", "most reviewed", "best value"
+    const st = t.match(/\b([1-5](?:\.\d)?)\s*(?:\+|stars?|★)\s*(?:\+|and (?:up|above)|or more|plus)?/) || t.match(/\brat(?:ed|ing)\s*(?:above|over|at least|min(?:imum)?)?\s*([1-5](?:\.\d)?)/);
+    if (st && /star|★|rat|\+/.test(st[0])) { f.minRating = +st[1]; if (f.sort === "disc" && !/%|off|discount|sale|deal/.test(t)) f.sort = "rating"; }
+    if (/\b(top|best|highest)[ -]rated|\bbest ratings?\b|\bhighest ratings?\b/.test(t)) f.sort = "rating";
+    if (/\bmost (?:reviewed|reviews|ratings|popular)\b/.test(t)) f.sort = "reviews";
+    if (/\bbest value\b|\bvalue for money\b|\bpaisa vasool\b|\bbest (?:one|pick|option) (?:under|below)/.test(t)) f.sort = "best";
     if (/\bmax\w* (?:discount|disc|off)|\b(?:biggest|highest|most|best|zyada|jyada)\w* (?:amount of )?(?:discount|disc|off)|best deal|discount max/.test(t)) { f.sort = /cheapest|lowest|sasta/.test(t) ? "value" : "disc"; f.onlyDiscounted = true; }
     if (/on sale|discounted|only sale/.test(t)) f.onlyDiscounted = true;
     const ex = [...t.matchAll(/\b(?:no|without|not|exclude|except) ([a-z]+)/g)].map((x) => x[1]).filter((w) => !/^(more|less|than)$/.test(w));
@@ -295,13 +301,13 @@
   function productWords(prompt) {
     prompt = expandBrands(prompt);
     return clean(prompt).replace(/\d+[\d,]*\s*k?\s*%?/g, " ").split(/[^a-z]+/)
-      .filter((w) => w.length > 2 && !FILLER.has(w) && !/^(max|mini|disc|dsic|cheap|chep|lowe|highe|bigg|offe|wher|whre|plz|pls|sast|chahiy)/.test(w))
+      .filter((w) => w.length > 2 && !FILLER.has(w) && !/^(max|mini|disc|dsic|cheap|chep|lowe|highe|bigg|offe|wher|whre|plz|pls|sast|chahiy|star|rated|rating|review|value|popular|hotel|restaurant|place|stay|option|item|product|thing|stuff|listing|result)/.test(w))
       .map((w) => (w.length > 4 && /ies$/.test(w) ? w.slice(0, -3) + "y" : w.length > 3 && /(sh|ch|x|ss)es$/.test(w) ? w.slice(0, -2) : w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w))
       .slice(0, 4);
   }
   // instant (no AI) when the request is about price/discount ranking; AI for actions like search, open, compare, add to cart
-  const ACTION = /\b(open|go to|goto|navigate|click|add to (cart|bag|wishlist)|login|log in|sign|compare|review|reviews|rating|size|sizes|colour|color options|details|tell me about|what is|explain|book|checkout|apply coupon|track|cancel|return)\b/i;
-  const RANKING = /%|\boff\b|discount|under|below|above|over|between|cheap|lowest|highest|biggest|sale|saving|deal|price|sasta|budget|max(imum)? discount|best/i;
+  const ACTION = /\b(open|go to|goto|navigate|click|add to (cart|bag|wishlist)|login|log in|sign|compare|size|sizes|colour|color options|details|tell me about|what is|explain|book|checkout|apply coupon|track|cancel|return)\b/i;
+  const RANKING = /%|\boff\b|discount|under|below|above|over|between|cheap|lowest|highest|biggest|sale|saving|deal|price|sasta|budget|max(imum)? discount|best|rated|rating|stars?|★|reviewed|value/i;
   function localShop(prompt) {
     if (ACTION.test(prompt) || !RANKING.test(prompt)) return null;
     const f = parseShop(prompt);
