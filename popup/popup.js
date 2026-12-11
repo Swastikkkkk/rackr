@@ -126,7 +126,7 @@
       flights: ["india to china, cheapest", "delhi to goa weekend trip", "mumbai to europe in may, 2 adults"],
       stays: ["4.5+ under 5000 a night", "best value stays", "most reviewed, under 8000"],
       food: ["4+ stars under 300", "best value near me", "most reviewed, no pizza"],
-      shop: aiOk ? ["60%+ off, best rated", "linen shirts under 1500", "best value under 2000"] : ["Between 60 and 90% off", "Under 1500 with max discount", "4 stars and up, best value"],
+      shop: !s.count ? ["linen shirts under 1500, 60% off", "white sneakers, best rated", "jackets 70% off"] : aiOk ? ["60%+ off, best rated", "linen shirts under 1500", "best value under 2000"] : ["Between 60 and 90% off", "Under 1500 with max discount", "4 stars and up, best value"],
     };
     const ex = EX[kind];
     document.body.dataset.kind = kind;
@@ -222,7 +222,13 @@
     setupAsk(s);
     if (s.flights) return;
     showStats(s);
-    if (!s.count) err("No products with prices found here yet. Open a category or sale page.");
+    if (!s.count) {
+      // home pages and banners have no product list: hide the filters and offer a search instead
+      document.body.classList.add("empty");
+      $("emptyBox").hidden = false;
+      $("q").placeholder = "What are you looking for?";
+      $("q").focus();
+    }
   } catch (e) {
     $("site").textContent = new URL(tab.url).hostname;
     const blocked = /cannot be scripted|cannot access|chrome:|extensions gallery|webstore/i.test(String(e?.message));
