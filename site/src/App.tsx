@@ -12,6 +12,9 @@ import SplitText from "@/components/SplitText";
 import BlurText from "@/components/BlurText";
 import CountUp from "@/components/CountUp";
 import AlertForm from "@/components/AlertForm";
+import ShinyText from "@/components/ShinyText";
+import { MovingBorderButton } from "@/components/ui/moving-border";
+import SpotlightCard from "@/components/SpotlightCard";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -37,36 +40,36 @@ const PROMPTS = [
 
 function Panel() {
   return (
-    <div className="panel mx-auto w-full max-w-[440px] rounded-[28px] border border-white/10 bg-[#f5f5f7] p-5 text-[#1d1d1f] shadow-[0_40px_120px_-20px_rgba(0,0,0,.8)]">
+    <div className="panel mx-auto w-full max-w-[440px] rounded-[28px] border border-white/10 bg-[#09090b] p-5 text-[#f4f4f5] shadow-[0_40px_120px_-20px_rgba(0,0,0,.9),0_0_0_1px_rgba(255,255,255,.04)_inset]">
       <div className="flex items-center justify-between">
         <div>
-          <div className="text-[26px] font-bold tracking-tight">Rackr</div>
-          <div className="text-[12.5px] text-[#86868b]">Cheapest one-way fares, Dec 2026 to Nov 2027</div>
+          <div className="text-[24px] font-semibold tracking-tight">Rackr</div>
+          <div className="text-[12.5px] text-[#a1a1aa]">Cheapest one-way fares, Dec 2026 to Nov 2027</div>
         </div>
       </div>
-      <div className="mt-3 flex items-center gap-2 rounded-2xl border border-[#e3e3e8] bg-white p-1.5">
-        <span className="grid size-8 place-items-center rounded-xl bg-[#f0f0f3]"><LuMic className="size-4" /></span>
-        <span className="flex-1 text-[14px]">delhi to china</span>
-        <span className="grid size-8 place-items-center rounded-xl bg-[#1d1d1f] text-white"><LuArrowRight className="size-4" /></span>
+      <div className="mt-3 flex items-center gap-2 rounded-2xl border border-white/[0.14] bg-[#141417] p-1.5">
+        <span className="grid size-8 place-items-center rounded-xl bg-[#1c1c20] text-[#a1a1aa]"><LuMic className="size-4" /></span>
+        <span className="flex-1 text-[14px]">india to china</span>
+        <span className="grid size-8 place-items-center rounded-xl bg-white text-black"><LuArrowRight className="size-4" /></span>
       </div>
-      <div className="mt-3 text-[12px] text-[#6e6e73]">Cheapest of 393 dates checked</div>
-      <div className="mt-3 flex items-baseline gap-2 text-[19px] font-bold tracking-tight">Delhi → China <span className="text-[12px] font-medium text-[#86868b]">from {N(15726)}</span></div>
-      <div className="mt-3 flex items-center justify-between rounded-2xl bg-[#1d1d1f] px-4 py-3 text-white">
+      <div className="mt-3 text-[12px] text-[#a1a1aa]">Cheapest of 393 dates checked</div>
+      <div className="mt-3 flex items-baseline gap-2 text-[19px] font-semibold tracking-tight">Delhi → China <span className="text-[12px] font-medium text-[#a1a1aa]">from {N(15726)}</span></div>
+      <div className="mt-3 flex items-center justify-between rounded-2xl bg-white px-4 py-3 text-[#09090b]">
         <div>
-          <div className="text-[10px] font-semibold tracking-wider text-[#a1a1a6] uppercase">Cheapest date found</div>
-          <div className="text-[15px] font-bold">Delhi → Guangzhou</div>
-          <div className="text-[11.5px] text-[#c7c7cc]">Sat, 6 Feb · Direct</div>
+          <div className="text-[10px] font-semibold tracking-wider text-[#16a34a] uppercase">Cheapest date · live price</div>
+          <div className="text-[15px] font-semibold">Delhi → Guangzhou</div>
+          <div className="text-[11.5px] text-[#52525b]">Sat, 6 Feb · Direct</div>
         </div>
-        <div className="text-[19px] font-bold">{N(15726)}</div>
+        <div className="text-[19px] font-semibold">{N(15726)}</div>
       </div>
-      <div className="mt-3 flex justify-between text-[12px] font-semibold">All 72 destinations in China <span className="font-medium text-[#86868b]">tap for dates</span></div>
+      <div className="mt-3 flex justify-between text-[12px] font-semibold">All 72 destinations in China <span className="font-medium text-[#a1a1aa]">tap for dates</span></div>
       <div className="mt-2 grid grid-cols-3 gap-1.5">
         {CITIES.map(([c, p], i) => (
-          <div key={c} className={`tile rounded-xl border px-2.5 py-2 ${i === 0 ? "border-[#1d1d1f] bg-[#1d1d1f] text-white" : "border-[#ececf0] bg-white"}`}>
+          <div key={c} className={`tile rounded-xl border px-2.5 py-2 ${i === 0 ? "border-white bg-white text-[#09090b]" : "border-white/[0.08] bg-[#141417]"}`}>
             <div className="truncate text-[12.5px] font-semibold">{c}</div>
-            <div className={`text-[11.5px] ${i === 0 ? "text-[#d1d1d6]" : "text-[#3a3a3c]"}`}>{N(p)}</div>
-            <div className={`mt-1.5 h-[3px] rounded ${i === 0 ? "bg-[#3a3a3c]" : "bg-[#ececf0]"}`}>
-              <div className={`h-full rounded ${i === 0 ? "bg-white" : "bg-[#1d1d1f]"}`} style={{ width: `${Math.round(100 - ((p - 15726) / (21977 - 15726)) * 85)}%` }} />
+            <div className={`text-[11.5px] ${i === 0 ? "text-[#52525b]" : "text-[#d4d4d8]"}`}>{N(p)}</div>
+            <div className={`mt-1.5 h-[3px] rounded ${i === 0 ? "bg-[#e4e4e7]" : "bg-[#232327]"}`}>
+              <div className={`h-full rounded ${i === 0 ? "bg-[#09090b]" : "bg-white"}`} style={{ width: `${Math.round(100 - ((p - 15726) / (21977 - 15726)) * 85)}%` }} />
             </div>
           </div>
         ))}
@@ -122,7 +125,7 @@ export default function App() {
         <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[1.05fr_1fr]">
           <div>
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[12px] text-neutral-400">
-              <span className="size-1.5 rounded-full bg-white" /> Free browser extension · Edge and Chrome
+              <span className="size-1.5 rounded-full bg-white" /> <ShinyText text="Free browser extension · Edge, Chrome and Firefox" />
             </div>
             <SplitText
               text="Tell any website what you want."
@@ -142,7 +145,7 @@ export default function App() {
               direction="bottom"
             />
             <div className="mt-9 flex flex-wrap items-center gap-3">
-              <a href="#install" className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-[15px] font-semibold text-black transition hover:bg-neutral-200"><LuDownload className="size-4" />Get Rackr free</a>
+              <MovingBorderButton href="#install"><LuDownload className="size-4" />Get Rackr free</MovingBorderButton>
               <a href={REPO} className="inline-flex items-center gap-2 rounded-full border border-white/15 px-6 py-3 text-[15px] font-semibold text-white transition hover:border-white/40"><LuGithub className="size-4" />Source on GitHub</a>
             </div>
             <p className="mt-5 text-[12.5px] text-neutral-500">No account. No tracking. Works on Skyscanner and most shopping sites.</p>
@@ -286,11 +289,11 @@ export default function App() {
             ].map(([I, t, d], i) => {
               const Icon = I as typeof LuMic;
               return (
-                <div key={t as string} className="reveal rounded-3xl border border-white/10 bg-white/[0.02] p-7">
+                <SpotlightCard key={t as string} className="reveal rounded-3xl p-7" spotlightColor="rgba(255,255,255,0.14)">
                   <div className="flex items-center gap-3 text-neutral-500"><span className="text-[13px] font-semibold">0{i + 1}</span><Icon className="size-5 text-white" /></div>
                   <div className="mt-5 text-[21px] font-semibold tracking-tight text-white">{t as string}</div>
                   <p className="mt-2 text-[14.5px] leading-relaxed text-neutral-400">{d as string}</p>
-                </div>
+                </SpotlightCard>
               );
             })}
           </div>
