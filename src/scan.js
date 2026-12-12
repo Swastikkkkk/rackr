@@ -112,6 +112,8 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
 .visa .vf{font-size:11.5px;color:#86868b;line-height:1.45}
 .vbad{display:inline-block;align-self:flex-start;margin-top:3px;padding:1px 6px;border-radius:6px;font-style:normal;font-size:10.5px;font-weight:600;background:#ececf0;color:#3a3a3c}.vbad[data-s=free],.vbad[data-s=voa]{background:#e3f6e8;color:#1a7f37}.vbad[data-s=visa]{background:#fdecea;color:#b3261e}.vbad[data-s=eta],.vbad[data-s=evisa]{background:#e8f0fe;color:#0a58ca}.city.top .vbad{background:#3a3a3c;color:#fff}
 .vtr:empty{display:none}.vtr{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:#f5f5f7}.vtr small{font-size:12px;font-weight:700;color:#1d1d1f}.vtr p{font-size:12.5px;line-height:1.45;color:#3a3a3c}.vtr p.tip{color:#6e6e73}
+.vst,.vph{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-top:1px solid #f0f0f3}.vst b,.vph b{font-size:13px}.vst input{height:34px;border-radius:9px;border:1px solid #d9d9df;padding:0 10px;font:inherit;font-size:13px;background:#fbfbfd;min-width:0}.vst .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}.vht{display:flex;flex-wrap:wrap;gap:6px}.vht a{font-size:12px;font-weight:600;color:#0a66d8;text-decoration:none}.vht a:hover{text-decoration:underline}.vsave{height:34px;border-radius:9px;background:#1d1d1f;color:#fff;font-size:13px;font-weight:600}.vph .pick{align-self:flex-start;padding:8px 14px;border-radius:9px;background:#ececf0;font-size:13px;font-weight:600;cursor:pointer}.pv{display:flex;gap:12px;align-items:center}.pv canvas{width:90px;height:auto;border-radius:6px;border:1px solid #e3e3e8}.pv>div{display:flex;flex-direction:column;gap:6px}.pv .dl{font-size:13px;font-weight:600;color:#0a66d8}.pv small{font-size:11.5px;color:#86868b}
+.mlegs{display:flex;flex-direction:column;gap:3px;margin-top:6px}.mlegs p{font-size:12px;color:#d1d1d6;line-height:1.4}.pickc.live small{color:#7ee2a0}
 .flg{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.flg i{font-style:normal;font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;background:#ececf0;color:#3a3a3c}.flg i.warn{background:#fff4e5;color:#8a4b00}.flg i.bad{background:#fdecea;color:#b3261e}
 .pdet{margin-top:8px;display:flex;flex-direction:column;gap:3px}.pdet p{font-size:12px;color:#d1d1d6;line-height:1.4}.pdet p.src{color:#a1a1a6;font-size:11.5px}.pdet p.alt{color:#7ee2a0;font-size:11.5px}.pickc .flg i{background:#3a3a3c;color:#f5f5f7}.pickc .flg i.warn{background:#5a3d10;color:#ffd79a}.pickc .flg i.bad{background:#5c1d18;color:#ffb4ab}
 .fl .sec{color:#1d1d1f;font-size:13px;margin:6px 2px -6px}
@@ -910,6 +912,11 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const day = (x) => ({ "@type": "date", year: String(x.getFullYear()), month: String(x.getMonth() + 1).padStart(2, "0"), day: String(x.getDate()).padStart(2, "0") });
       const legs = [{ legOrigin: { "@type": "entity", entityId: og }, legDestination: { "@type": "entity", entityId: dg }, dates: day(d.date) }];
       if (d.ret) legs.push({ legOrigin: { "@type": "entity", entityId: dg }, legDestination: { "@type": "entity", entityId: og }, dates: day(d.ret) });
+      return FLY.radarLive(legs, it);
+    },
+    // live search for any list of legs (one-way, return, or multi-city); per-person cheapest + itinerary details
+    async radarLive(legs, it) {
+      const c = FLY.culture();
       const adults = it.adults || 1, childAges = [...Array(it.children || 0).fill(8), ...Array(it.infants || 0).fill(1)];
       const cabin = { premiumeconomy: "PREMIUM_ECONOMY", business: "BUSINESS", first: "FIRST" }[it.cabin] || "ECONOMY";
       const vid = crypto.randomUUID();
@@ -944,6 +951,62 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const dur = (x) => (x.legs || []).reduce((t, l) => t + (l.durationInMinutes || 0), 0);
       const alt = res.slice(1, 60).filter((x) => x.price.raw <= cheap.price.raw * 1.2 && dur(x) <= dur(cheap) * 0.7 && dur(cheap) - dur(x) >= 120).sort((a, b) => a.price.raw - b.price.raw)[0];
       return { price: Math.round(cheap.price.raw / pax), total: cheap.price.raw, complete: its.context.status === "complete", count: res.length, sites: (its.agents || []).length, itin, alt: alt ? { price: Math.round(alt.price.raw / pax), saves: dur(cheap) - dur(alt), itin: FLY.itin(alt, agents) } : null };
+    },
+    // multi-city / open-jaw: search each leg, then pick the cheapest dates that keep the legs in order
+    async multiCity(m, base, progress) {
+      const A = globalThis.RackrAsk;
+      const ym = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}`; };
+      const nextMonth = (k) => { const [y, mo] = k.split("-").map(Number); const d = new Date(y, mo, 1); return ym(d); };
+      // when nothing is said, look at the next 4 months (12 months x every leg would take too long)
+      const first = m.legs[0].months || (m.legs[0].dates ? [...new Set(m.legs[0].dates.map(ym))] : (m.months && m.months.length < 12 ? m.months : A.parseFlight("x to y").months.slice(0, 4)));
+      const results = [];
+      for (let i = 0; i < m.legs.length && !S.stop; i++) {
+        const L = m.legs[i];
+        const it = { ...A.parseFlight(`${L.from} to ${L.to}`), adults: base.adults || 1, children: base.children || 0, infants: base.infants || 0, cabin: base.cabin || "economy", cabinGiven: base.cabinGiven, paxGiven: base.paxGiven, directOnly: !!base.directOnly, roundTrip: false, explore: false, saidAnywhere: false, top: 120 };
+        if (L.dates) { it.dates = L.dates; it.months = [...new Set(L.dates.map(ym))]; }
+        else if (L.months) { it.months = L.months; it.monthSet = true; }
+        else { const prev = results[i - 1]; const ms = new Set(first); if (prev) prev.best.slice(0, 40).forEach((d) => ms.add(ym(d.date))); [...ms].forEach((k) => ms.add(nextMonth(k))); it.months = [...ms].sort().slice(0, 6); it.monthSet = true; }
+        const r = await FLY.run(it, (msg, f) => progress(`Leg ${i + 1} of ${m.legs.length} (${L.from} → ${L.to}): ${msg}`, (i + (f || 0)) / m.legs.length));
+        if (!r.best.length) throw new Error(`No fares found for ${L.from} → ${L.to} in those months. Try other dates.`);
+        results.push(r);
+      }
+      // cheapest chain of dates: leg i+1 leaves after the stay at leg i's destination
+      const day = 864e5, cand = results.map((r) => r.best.slice(0, 150));
+      const gap = (i) => { const st = m.legs[i].stay; return st ? [st, st + 1] : [1, m.openJaw ? 30 : 14]; };
+      let layer = cand[0].map((d) => ({ cost: d.price, path: [d] }));
+      for (let i = 1; i < cand.length; i++) {
+        const [lo, hi] = gap(i - 1), next = [];
+        for (const d of cand[i]) {
+          let best = null;
+          for (const p of layer) { const g = Math.round((d.date - p.path[p.path.length - 1].date) / day); if (g >= lo && g <= hi && (!best || p.cost < best.cost)) best = p; }
+          if (best) next.push({ cost: best.cost + d.price, path: [...best.path, d] });
+        }
+        layer = next;
+        if (!layer.length) throw new Error(`Couldn't fit leg ${i + 1} after leg ${i} within ${lo} to ${hi} nights. Say how many nights, or widen the months.`);
+      }
+      layer.sort((a, b) => a.cost - b.cost);
+      // the best few, with different first dates so they are real alternatives
+      const seen = new Set(), combos = [];
+      for (const c of layer) { const k = c.path[0].date.toDateString(); if (seen.has(k)) continue; seen.add(k); combos.push(c); if (combos.length >= 6) break; }
+      return { kind: "multi", legs: m.legs, openJaw: !!m.openJaw, results, combos, intent: { ...base, multi: m }, currency: results[0].currency };
+    },
+    async liveMulti(x, combo) {
+      const c = FLY.culture();
+      const day = (d) => ({ "@type": "date", year: String(d.getFullYear()), month: String(d.getMonth() + 1).padStart(2, "0"), day: String(d.getDate()).padStart(2, "0") });
+      const legs = [];
+      for (let i = 0; i < combo.path.length; i++) {
+        const d = combo.path[i], rt = d.route || { from: x.results[i].from, to: x.results[i].to };
+        const [og, dg] = await Promise.all([FLY.geo(rt.from, c), FLY.geo(rt.to, c)]);
+        if (!og || !dg) return { price: null };
+        legs.push({ legOrigin: { "@type": "entity", entityId: og }, legDestination: { "@type": "entity", entityId: dg }, dates: day(d.date) });
+      }
+      return FLY.radarLive(legs, x.intent);
+    },
+    multiLink(x, combo) {
+      const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const it = x.intent, kids = [...Array(it.children || 0).fill(8), ...Array(it.infants || 0).fill(1)];
+      const parts = combo.path.map((d, i) => { const rt = d.route || { from: x.results[i].from, to: x.results[i].to }; return `${rt.from.code.toLowerCase()}/${iso(d.date)}/${rt.to.code.toLowerCase()}`; });
+      return `${location.origin}/transport/d/${parts.join("/")}/?adultsv2=${it.adults || 1}${kids.length ? `&childrenv2=${kids.join("|")}` : ""}&cabinclass=${it.cabin || "economy"}`;
     },
     // one live itinerary, boiled down to what a traveller needs to judge it
     itin(x, agents = {}) {
@@ -1054,6 +1117,15 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
           progress("Understanding your request…", 0.3);
           const ai = await Promise.race([chrome.runtime.sendMessage({ type: "ai:parse", prompt }).catch(() => null), new Promise((r) => setTimeout(() => r(null), 4000))]);
           intent = mergeAI(intent, ai, prompt);
+        }
+        // multi-city / open-jaw trips
+        const multi = !(opts && opts.intent) && A.parseMulti ? A.parseMulti(prompt) : null;
+        if (multi) {
+          showLoading({ from: multi.legs[0].from, to: multi.legs.map((l) => l.to).join(" → ") });
+          const x = await FLY.multiCity(multi, intent, progress);
+          renderMulti(x);
+          progress(`Cheapest ${x.openJaw ? "open-jaw" : "multi-city"} combination of ${x.results.reduce((n, r) => n + r.best.length, 0)} fares`, 1);
+          return;
         }
         // a clear request runs straight away (the results show what was searched, with Edit); only unclear ones get the form first
         const clear = intent.from && (intent.to ? !intent.explore || intent.saidAnywhere : intent.saidAnywhere) && !(intent.fixes || []).length && !(intent.aiFilled || []).some((k) => k === "from" || k === "to");
@@ -1620,6 +1692,39 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     fl.forEach((f) => { const p = document.createElement("p"); p.textContent = f.note; box.appendChild(p); if (f.link) { const a = document.createElement("a"); a.className = "va"; a.href = f.link; a.target = "_blank"; a.rel = "noopener"; a.textContent = `${f.t}: official info`; box.appendChild(a); } });
     if (fl.length) { const p = document.createElement("p"); p.className = "tip"; p.textContent = "Or pick a date with a different route: tap \"Direct only\" or another date below."; box.appendChild(p); }
   }
+  // visa photo: crop and size a phone photo to the country's spec, under the upload size limit
+  const PHOTO = { US: [600, 600, 240, "2x2 in"], IN: [413, 531, 240, "35x45 mm"], VN: [472, 709, 300, "4x6 cm"], CN: [354, 472, 120, "33x48 mm"], MY: [413, 590, 300, "35x50 mm"], GB: [600, 750, 1000, "35x45 mm digital"], CA: [420, 540, 240, "35x45 mm"], AU: [413, 531, 500, "35x45 mm"], JP: [413, 531, 300, "35x45 mm"], SG: [400, 514, 300, "35x45 mm"], GE: [472, 600, 300, "40x50 mm"], KE: [413, 531, 300, "35x45 mm"] };
+  function photoTool(cc, v) {
+    const spec = PHOTO[cc] || [413, 531, 240, v && v.cc && globalThis.RackrVisa.SCHENGEN.includes(v.cc) ? "35x45 mm Schengen" : "35x45 mm"];
+    const box = document.createElement("div"); box.className = "vph";
+    box.innerHTML = '<b>Visa photo</b><p class="hint"></p><label class="pick"><input type="file" accept="image/*" hidden><span>Choose a photo</span></label><div class="pv" hidden><canvas></canvas><div><input type="range" min="100" max="250" value="100" aria-label="Zoom"><a class="dl" download="visa-photo.jpg">Download photo</a><small></small></div></div>';
+    box.querySelector(".hint").textContent = `Makes a ${spec[3]} photo (${spec[0]}x${spec[1]} px, under ${spec[2]} KB). Use a plain light wall, face the camera, no glasses. Check the portal's own photo rules before uploading.`;
+    const cv = box.querySelector("canvas"), zoom = box.querySelector("[type=range]"), dl = box.querySelector(".dl"), info = box.querySelector("small");
+    cv.width = spec[0]; cv.height = spec[1];
+    let img = null;
+    const draw = () => {
+      if (!img) return;
+      const ctx = cv.getContext("2d"), z = zoom.value / 100;
+      const ar = spec[0] / spec[1];
+      let sw = img.width, sh = sw / ar; if (sh > img.height) { sh = img.height; sw = sh * ar; }
+      sw /= z; sh /= z;
+      const sx = (img.width - sw) / 2, sy = Math.max(0, Math.min(img.height - sh, (img.height - sh) * 0.35)); // faces sit in the upper middle
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+      // smallest file under the limit, best quality first
+      let q = 0.92, url = cv.toDataURL("image/jpeg", q);
+      while (url.length * 0.75 / 1024 > spec[2] && q > 0.4) { q -= 0.08; url = cv.toDataURL("image/jpeg", q); }
+      dl.href = url; info.textContent = `${Math.round(url.length * 0.75 / 1024)} KB`;
+    };
+    box.querySelector("[type=file]").onchange = (e) => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      const u = URL.createObjectURL(f), im = new Image();
+      im.onload = () => { img = im; box.querySelector(".pv").hidden = false; draw(); };
+      im.src = u;
+    };
+    zoom.oninput = draw;
+    return box;
+  }
   function visaBadge(country, r) {
     const V = globalThis.RackrVisa;
     if (!V || !country || FLY.culture().market !== "IN") return null;
@@ -1712,6 +1817,25 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         row.children[2].onclick = async (e) => { try { await navigator.clipboard.writeText(val); e.target.textContent = "Copied"; setTimeout(() => (e.target.textContent = "Copy"), 1200); } catch { e.target.textContent = "Select it"; } };
         sheet.appendChild(row);
       }
+      // where you're staying: visa forms and arrival cards ask for it
+      const st = document.createElement("div"); st.className = "vst";
+      st.innerHTML = '<b>Where you\'re staying</b><div class="vht"></div><input name="hn" placeholder="Hotel or host name"><input name="ha" placeholder="Address"><div class="two"><input name="hc" placeholder="City"><input name="hp" placeholder="Postcode"></div><button type="button" class="vsave">Save stay for the form</button>';
+      const q = encodeURIComponent(trip.entry.city || trip.country);
+      const hl = st.querySelector(".vht");
+      const mk = (label, href) => { const a = document.createElement("a"); a.href = href; a.target = "_blank"; a.rel = "noopener"; a.textContent = label; hl.appendChild(a); };
+      if (trip.toCc === "QA") mk("Book via Discover Qatar (needed for visa-free entry)", "https://www.discoverqatar.qa/");
+      if (trip.leave) {
+        mk(`Hotels in ${trip.entry.city} for these dates (Booking.com)`, `https://www.booking.com/searchresults.html?ss=${q}&checkin=${trip.arrive}&checkout=${trip.leave}&group_adults=${r.intent.adults || 1}&group_children=${r.intent.children || 0}&no_rooms=1`);
+        mk("Google Hotels", `https://www.google.com/travel/search?q=${encodeURIComponent(`hotels in ${trip.entry.city} ${trip.arrive} to ${trip.leave}`)}`);
+      } else mk(`Hotels in ${trip.entry.city} (Booking.com)`, `https://www.booking.com/searchresults.html?ss=${q}&checkin=${trip.arrive}&group_adults=${r.intent.adults || 1}&no_rooms=1`);
+      st.querySelector('[name=hc]').value = trip.entry.city || "";
+      st.querySelector(".vsave").onclick = async (e) => {
+        const g = (n) => st.querySelector(`[name=${n}]`).value.trim();
+        trip.stay = { name: g("hn"), address: g("ha"), city: g("hc"), postcode: g("hp") };
+        try { await chrome.storage.local.set({ visaTrip: trip }); e.target.textContent = "Saved, the form helper will fill it"; } catch { e.target.textContent = "Couldn't save"; }
+      };
+      sheet.appendChild(st);
+      sheet.appendChild(photoTool(trip.toCc, v));
       const p = document.createElement("p"); p.className = "hint";
       p.textContent = (trip.reminded ? `Rackr will remind you ${trip.remCount === 1 ? "once" : `${trip.remCount} times`}: when to apply and when to fill the arrival form. ` : "") + "Saved. Open the official form above, then click the Rackr icon on that page and press \"Fill trip details\": Rackr fills the dates, airports, stay length and purpose. You type your own name, passport and payment details. " + (trip.exact ? "Dates and flight numbers are from the live fare Rackr checked; use the ones on your ticket if you book a different flight." : "Check the arrival date on your ticket, overnight flights land the next day.");
       sheet.appendChild(p);
@@ -1750,6 +1874,64 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     ed.onclick = () => renderPlan(r.prompt || root.querySelector(".ask input").value, it);
     bar.appendChild(ed);
     return bar;
+  }
+  function renderMulti(x) {
+    const cur = (n) => Number(n).toLocaleString(undefined, { style: "currency", currency: x.currency, maximumFractionDigits: 0 });
+    const f2 = (d) => d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+    const names = [x.results[0].from.name, ...x.results.map((r) => r.to.name)];
+    $(".sub").textContent = x.openJaw ? "Open-jaw trip: fly into one city, out of another" : `Multi-city trip, ${x.legs.length} flights`;
+    const grid = $(".grid"); grid.innerHTML = "";
+    const wrap = document.createElement("div"); wrap.className = "fl";
+    const head = document.createElement("div"); head.className = "route"; head.textContent = x.openJaw ? `${names[0]} → ${names[1]} · ${x.results[1].from.name} → ${names[2]}` : names.join(" → ");
+    wrap.appendChild(head);
+    const npax = (x.intent.adults || 1) + (x.intent.children || 0) + (x.intent.infants || 0);
+    const card = (combo, idx) => {
+      const a = document.createElement("a"); a.className = idx === 0 ? "pickc mc" : "row mcr"; a.href = FLY.multiLink(x, combo); a.target = "_blank"; a.rel = "noopener";
+      if (idx === 0) {
+        a.innerHTML = '<div class="pl"><small>Cheapest combination</small><b></b><div class="mlegs"></div></div><div class="pr2"><strong></strong><em></em></div><i class="cta">Book this trip on Skyscanner<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3l5 5-5 5"/></svg></i>';
+        a.querySelector("b").textContent = `${f2(combo.path[0].date)} → ${f2(combo.path[combo.path.length - 1].date)}`;
+      } else a.innerHTML = '<span class="n"></span><div><b></b><span></span></div><div class="p"><em></em></div>';
+      const ml = a.querySelector(".mlegs") || a.querySelector(":scope > div > span");
+      const lines = combo.path.map((d, i) => { const rt = d.route || { from: x.results[i].from, to: x.results[i].to }; const nights = i < combo.path.length - 1 ? Math.round((combo.path[i + 1].date - d.date) / 864e5) : 0; return `${f2(d.date)}  ${rt.from.name} → ${rt.to.name} · ${airlineName(d.airline)} · ${d.direct ? "Direct" : "1+ stops"} · about ${cur(d.price)}${nights ? ` · ${nights} nights there` : ""}`; });
+      if (idx === 0) lines.forEach((t) => { const p = document.createElement("p"); p.textContent = t; ml.appendChild(p); });
+      else { a.querySelector(".n").textContent = idx + 1; a.querySelector("b").textContent = `${f2(combo.path[0].date)} → ${f2(combo.path[combo.path.length - 1].date)}`; ml.textContent = lines.join("\n"); ml.style.whiteSpace = "pre-line"; }
+      const price = a.querySelector("strong") || a.querySelector(".p");
+      if (idx === 0) { price.textContent = cur(combo.cost); a.querySelector(".pr2 em").textContent = `about, per person${npax > 1 ? ` · ${cur(combo.cost * npax)} total` : ""}`; }
+      else { price.prepend(cur(combo.cost)); price.querySelector("em").textContent = "sum of one-ways"; }
+      return a;
+    };
+    const top = card(x.combos[0], 0); wrap.appendChild(top);
+    const note0 = document.createElement("p"); note0.className = "hint"; note0.textContent = "Checking the whole trip as one multi-city ticket…"; wrap.appendChild(note0);
+    // visa for each foreign stop
+    const seen = new Set();
+    x.combos[0].path.forEach((d, i) => { const r = x.results[i]; try { const vc = visaCard(r, d); if (vc) { const k = vc.querySelector("b").textContent; if (!seen.has(k)) { seen.add(k); wrap.appendChild(vc); } } } catch {} });
+    if (x.combos.length > 1) {
+      const sec = document.createElement("div"); sec.className = "sec"; sec.innerHTML = "<span>Other date combinations</span><small>tap to book</small>"; wrap.appendChild(sec);
+      const list = document.createElement("div"); list.className = "rows";
+      x.combos.slice(1).forEach((c, i) => list.appendChild(card(c, i + 1)));
+      wrap.appendChild(list);
+    }
+    const note = document.createElement("p"); note.className = "hint";
+    note.textContent = "Rackr adds up the cheapest recent one-way fare for each leg, keeping the legs in order" + (x.legs.some((l) => l.stay) ? " with the nights you asked for" : " (1 to 14 nights between flights)") + ". The live check prices them as one multi-city ticket, which can be cheaper or dearer than separate tickets.";
+    wrap.appendChild(note);
+    grid.appendChild(wrap);
+    rememberLater("flights-multi", x);
+    // live price for the whole trip as one ticket
+    FLY.liveMulti(x, x.combos[0]).then((res) => {
+      if (!note0.isConnected) return;
+      if (res && res.price) {
+        top.querySelector("strong").textContent = cur(res.price);
+        top.querySelector(".pr2 em").textContent = `per person, one ticket${npax > 1 ? ` · ${cur(res.price * npax)} total` : ""}`;
+        top.querySelector("small").textContent = "Cheapest combination · live price";
+        top.classList.add("live");
+        const ml = top.querySelector(".mlegs"); ml.innerHTML = "";
+        res.itin.legs.forEach((l) => { const p = document.createElement("p"); p.textContent = legLine(l); ml.appendChild(p); });
+        const fl = document.createElement("div"); fl.className = "flg"; FLY.flags(res.itin).forEach((f) => { const c = document.createElement("i"); c.className = f.bad ? "bad" : f.warn ? "warn" : ""; c.textContent = f.t; if (f.note) c.title = f.note; fl.appendChild(c); }); if (fl.children.length) ml.appendChild(fl);
+        const diff = res.price - x.combos[0].cost;
+        note0.textContent = diff > 0 ? `As one ticket it's ${cur(res.price)}, ${cur(diff)} more than booking each leg separately (${cur(x.combos[0].cost)}). Separate tickets are cheaper but give no protection if one flight is late.` : `As one ticket it's ${cur(res.price)}, ${cur(-diff)} less than separate one-ways. Cheapest of ${res.sites || "many"} booking sites${res.itin.agent ? `, via ${res.itin.agent}` : ""}.`;
+        progress(`Multi-city trip, live: ${cur(res.price)} per person`, 1);
+      } else note0.textContent = "Couldn't price it as one ticket right now. The total above is the sum of the cheapest one-way fares; tap Book to see live prices.";
+    }).catch(() => { if (note0.isConnected) note0.textContent = "Couldn't price it as one ticket right now. Tap Book to see live prices."; });
   }
   const airlineName = (a) => String(a || "").split(" / ").filter(Boolean).map((x) => AIRLINES[x] || x).join(" / ");
   function rowStatus(a, d, cur) {
@@ -1869,6 +2051,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       $(".agent").innerHTML = "";
       if (e.kind === "explore") renderExplore(e.data);
       else if (e.kind === "flights") renderFlights(e.data);
+      else if (e.kind === "flights-multi") renderMulti(e.data);
       else if (e.kind === "plan") renderPlan(e.data.prompt, e.data.intent);
       else if (e.kind === "shop") { S.products = e.data.products; S.deep = e.data.deep; render(E.apply(current(), e.data.f)); }
       else if (e.kind === "answer") { $(".grid").innerHTML = ""; agentUI(e.data); }

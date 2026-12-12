@@ -364,9 +364,21 @@ function fillVisaForm(t) {
     ["Airline", /airline|carrier|mode of travel name/, (el) => t.airline && el.tagName !== "SELECT" && !/number|no\b/.test(text(el)) && setVal(el, t.airline)],
     ["Purpose", /purpose/, (el) => el.tagName === "SELECT" ? pick(el, ["tourism", "tourist", "holiday", "leisure", "vacation", "visit"]) : setVal(el, "Tourism")],
   ];
+  const STAY = /hotel|accommodation|place of stay|where.{0,20}stay|address (in|during)|address of stay|staying at|lodging|host address/;
+  const stayRules = t.stay ? [
+    ["Stay type", /./, (el) => el.tagName === "SELECT" && [...el.options].some((o) => /hotel/i.test(o.textContent)) && pick(el, ["hotel/motel/rest house", "hotel", "resort", "hostel"])],
+    ["Hotel name", /name/, (el) => t.stay.name && el.tagName !== "SELECT" && setVal(el, t.stay.name)],
+    ["Stay postcode", /post ?code|postal|zip|pin ?code/, (el) => t.stay.postcode && el.tagName !== "SELECT" && setVal(el, t.stay.postcode)],
+    ["Stay city", /city|town/, (el) => t.stay.city && (el.tagName === "SELECT" ? pick(el, [t.stay.city]) : setVal(el, t.stay.city))],
+    ["Stay address", /address|street|line ?1|address1|^\s*$/, (el) => t.stay.address && el.tagName !== "SELECT" && !/2|line ?2|address2/.test(text(el)) && setVal(el, t.stay.address)],
+  ] : [];
   const fields = [...document.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=submit]):not([type=button]), select, textarea")].filter((el) => !el.disabled && el.offsetParent !== null && !el.value && (!el.readOnly || /dd|mm|yyyy|date|\bdt\b|dt$/i.test(`${el.placeholder} ${el.name} ${el.id}`)));
   for (const el of fields) {
     const txt = text(el);
+    if (txt && stayRules.length && STAY.test(txt)) {
+      for (const [label, re, fill] of stayRules) if (re.test(txt)) { let ok = false; try { ok = fill(el) !== false; } catch {} if (ok) { out.push(label); break; } }
+      continue;
+    }
     if (!txt || SKIP.test(txt.replace(/name of (the )?(hotel|airline)/, ""))) continue;
     for (const [label, re, fill] of rules) {
       if (re.test(txt)) { try { if (fill(el) !== false) out.push(label); } catch {} break; }

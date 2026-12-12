@@ -335,6 +335,45 @@
     return (place(x.from) && place(x.to)) || (place(x.from) && x.explore && /\b(anywhere|everywhere|kahin|any ?where|abroad|visa)\b/i.test(p)) || (!!x.to && (!!countryOf(x.to) || !!groupOf(x.to)) && !!x.from);
   }
   const searchQuery = (prompt) => productWords(prompt).join(" ");
-  root.RackrAsk = { parseDates, regionOf, countryOf, groupOf, norm, GEO, AIRPORTS_IN, REGIONS, INTL, visaOf, parseFlight, parseShop, isFlightPrompt, looksLikeFlight, monthIdx, localShop, productWords, searchQuery };
+  // multi-city and open-jaw: "delhi to bangkok in march, then bali, then back to delhi",
+  // "fly into bangkok and out of phuket from delhi in may", "mumbai to dubai on 3 jan then istanbul on 8 jan"
+  function parseMulti(prompt, now = new Date()) {
+    const t = clean(prompt);
+    const nightsOf = (p) => { const m = p.match(/(\d{1,2})\s*(?:nights?|days?|raat|din)\b/); return m ? (/day|din/.test(m[0]) ? Math.max(1, +m[1] - 1) : +m[1]) : null; };
+    // open jaw
+    const oj = t.match(/\binto ([a-z .]+?)\s*(?:,|and)?\s*(?:fly |come )?(?:back )?out of ([a-z .]+?)(?=\s+(?:in|on|from|for|during|between|next|this|\d)\b|\s*,|\s*$)/);
+    if (oj) {
+      const base = parseFlight(t.replace(oj[0], " "), now);
+      const origin = base.from || (t.match(/\bfrom ([a-z .]+?)(?= in | on | for |,| $)/) || [])[1];
+      if (origin) return { legs: [{ from: norm(origin), to: norm(oj[1]), months: base.monthSet ? base.months : null, dates: base.dates || null }, { from: norm(oj[2]), to: norm(origin), months: null, dates: null, stay: nightsOf(t) }], openJaw: true, months: base.months };
+    }
+    if (!/\b(then|after that|and then|multi ?city)\b/.test(t) && (t.match(/ to /g) || []).length < 2) return null;
+    const parts = t.split(/\s*(?:,|;|\bthen\b|\bafter that\b|\band then\b)\s*/).map((x) => x.replace(/^\s*(?:and|fly|go|multi ?city)\s+/, "").trim()).filter(Boolean);
+    if (parts.length < 2) return null;
+    const legs = [];
+    let origin = null, prev = null;
+    for (const raw of parts) {
+      const p = " " + raw + " ";
+      const back = /\b(back|home|return|wapas)\b/.test(p);
+      let f = parseFlight(back ? p.replace(/\b(?:fly |go |come )?(?:back|return|wapas)\b/g, " ") : p, now);
+      let to = f.to, from = f.from;
+      if (/^(back|home|return)$/.test(from)) from = "";
+      if (!to) {
+        const bare = norm(raw.replace(/\b(?:back|home|return|wapas|to|fly|go|in|on|for|\d{1,2}\s*(?:nights?|days?)|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|\d{1,2}(?:st|nd|rd|th)?)\b/g, " ").replace(/\s+/g, " ").trim());
+        to = bare || (back ? origin : "");
+      }
+      if (back && (!to || to === "home")) to = origin;
+      if (!from) from = prev;
+      if (!from || !to || from === to) {
+        // a part that only adds nights or a date ("3 nights", "on 8 jan") belongs to the previous leg's stay
+        if (legs.length && !to) { const n = nightsOf(p); if (n) legs[legs.length - 1].stay = n; continue; }
+        return null;
+      }
+      legs.push({ from, to, months: f.monthSet ? f.months : null, dates: f.dates || null, stay: nightsOf(p) });
+      origin = origin || from; prev = to;
+    }
+    return legs.length >= 2 ? { legs, months: parseFlight(t, now).months } : null;
+  }
+  root.RackrAsk = { parseMulti, parseDates, regionOf, countryOf, groupOf, norm, GEO, AIRPORTS_IN, REGIONS, INTL, visaOf, parseFlight, parseShop, isFlightPrompt, looksLikeFlight, monthIdx, localShop, productWords, searchQuery };
   if (typeof module !== "undefined") module.exports = root.RackrAsk;
 })(typeof globalThis !== "undefined" ? globalThis : this);
