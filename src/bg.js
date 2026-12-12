@@ -519,6 +519,15 @@ async function checkWatches() {
   }
   await chrome.storage.local.set({ watches: next });
 }
+// visa rules live on the Rackr site so they can change without a new release
+async function refreshRules() {
+  try {
+    const r = await fetch("https://swastikkkkk.github.io/rackr/visa-rules.json", { cache: "no-store" });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (j && j.rules && Object.keys(j.rules).length > 20) await chrome.storage.local.set({ visaRules: j, visaRulesAt: Date.now() });
+  } catch {}
+}
 // trip reminders: apply for the visa in time, file the arrival card when its window opens
 async function addReminders(list) {
   const { reminders = {} } = await chrome.storage.local.get("reminders");
@@ -532,6 +541,7 @@ async function addReminders(list) {
 }
 chrome.alarms.onAlarm.addListener(async (a) => {
   if (a.name === "rackr-watch") return checkWatches();
+  if (a.name === "rackr-rules") return refreshRules();
   if (a.name.startsWith("rackr-rem:")) {
     const id = a.name.slice(10);
     const { reminders = {} } = await chrome.storage.local.get("reminders");
@@ -568,6 +578,11 @@ async function flightHandoff(prompt) {
 }
 // keep the 6-hourly watch running after restarts, and pick up watches saved while the background was asleep
 async function ensureWatchAlarm() {
+  try {
+    if (!(await chrome.alarms.get("rackr-rules"))) chrome.alarms.create("rackr-rules", { periodInMinutes: 1440, delayInMinutes: 1440 });
+    const { visaRulesAt = 0 } = await chrome.storage.local.get("visaRulesAt");
+    if (Date.now() - visaRulesAt > 12 * 3600e3) refreshRules();
+  } catch {}
   try {
     const { watches = [] } = await chrome.storage.local.get("watches");
     if (watches.length && !(await chrome.alarms.get("rackr-watch"))) await chrome.alarms.create("rackr-watch", { periodInMinutes: 360, delayInMinutes: 30 });

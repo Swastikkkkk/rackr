@@ -273,6 +273,7 @@
 
 // ---------- visa form helper: fills trip details (dates, airports, stay, purpose) on a visa or arrival-card form ----------
 async function visaHelper(tab) {
+  try { const { visaRules } = await chrome.storage.local.get("visaRules"); if (visaRules && globalThis.RackrVisa) RackrVisa.setOverrides(visaRules); } catch {}
   const { visaTrip: t } = await chrome.storage.local.get("visaTrip");
   if (!t || !tab || !/^https?:/.test(tab.url || "") || Date.now() - (t.saved || 0) > 90 * 864e5) return;
   const host = new URL(tab.url).hostname;

@@ -1656,7 +1656,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     const box = document.createElement("div"); box.className = "visa";
     const fmt = (s) => new Date(s + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
     box.innerHTML = '<div class="vh"><div><small></small><b></b></div><span class="vs"></span></div><p class="vn"></p><div class="vw"></div><div class="vtr"></div><div class="vl"></div><div class="vb"></div><details class="vd"><summary>Documents to keep ready</summary><ul></ul></details><button type="button" class="vgo">Get my visa form ready</button><div class="vt" hidden></div><p class="vf"></p>';
-    box.querySelector("small").textContent = indian ? `Visa · Indian passport · checked ${v.verified ? V.CHECKED : "Jul 2026"}` : "Visa · depends on your passport";
+    box.querySelector("small").textContent = indian ? `Visa · Indian passport · checked ${v.verified ? V.checked : "Jul 2026"}` : "Visa · depends on your passport";
     box.querySelector("b").textContent = `Visa for ${v.name}`;
     const vs = box.querySelector(".vs");
     if (indian) { vs.textContent = v.label; vs.dataset.s = v.s; } else vs.remove();
@@ -2184,6 +2184,8 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
   }
 
   // ---------------- messages from the popup ----------------
+  // latest visa rules (downloaded daily by the background from the Rackr site)
+  try { chrome.storage.local.get("visaRules").then((x) => { if (x && x.visaRules && globalThis.RackrVisa) globalThis.RackrVisa.setOverrides(x.visaRules); }).catch(() => {}); } catch {}
   chrome.runtime.onMessage.addListener((m, _s, reply) => {
     (async () => {
       try { await handle(m, reply); } catch (e) { console.warn("[rackr]", e); try { reply({ error: String(e.message || e), count: 0, discounted: 0, maxDiscount: 0, buckets: [] }); } catch {} }

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+node "$(dirname "$0")/build-visa-json.js"
 # builds docs/rackr.zip (just the extension) and docs/version.json for the site and the in-popup update check
 set -euo pipefail
 cd "$(dirname "$0")/.."
