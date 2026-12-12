@@ -706,7 +706,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
           for (const d of one.best) best.push({ ...d, route: { from: pairs[i][0], to: pairs[i][1] } });
           for (const x of one.months) if (x.min != null && monthMin.has(x.m) && (monthMin.get(x.m) == null || x.min < monthMin.get(x.m))) monthMin.set(x.m, x.min);
         }
-        best.sort((a, b) => a.price - b.price || a.date - b.date);
+        best.sort((a, b) => a.price - b.price || (a.off || 0) - (b.off || 0) || a.date - b.date);
         return { from: { ...pairs[0][0] }, to: { ...pairs[0][1] }, months: [...monthMin].map(([m, min]) => ({ m, min })), best, currency: c.currency, intent };
 
     },
@@ -839,7 +839,8 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const total = months.length + backMonths.length + 1;
       const out = await FLY.oneWay(c, from, to, months, intent, "Outbound", 0, total);
       const back = await FLY.oneWay(c, to, from, backMonths, intent, "Return", months.length, total);
-      const flex = intent.stay <= 3 ? 1 : 2;
+      // nights you asked for are kept tight (±1, exact for 1-3 nights); the default 7 can stretch ±2
+      const flex = intent.stayGiven ? (intent.stay <= 3 ? 0 : 1) : intent.stay <= 3 ? 1 : 2;
       const best = [];
       const monthMin = new Map(months.map((m) => [m, null]));
       for (const o of out.values()) {
@@ -848,17 +849,17 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
           if (n < 1) continue;
           const rd = new Date(o.date); rd.setDate(rd.getDate() + n);
           const b = back.get(rd.toDateString());
-          if (b && (!pick || b.price < pick.price)) pick = b;
+          if (b && (!pick || b.price < pick.price || (b.price === pick.price && Math.abs(n - intent.stay) < Math.abs((pick.date - o.date) / 864e5 - intent.stay)))) pick = b;
         }
         if (!pick) continue;
         const price = o.price + pick.price;
         if (intent.maxPrice && price > intent.maxPrice) continue;
         if (intent.weekends && o.date.getDay() !== 5 && o.date.getDay() !== 6) continue;
-        best.push({ date: o.date, ret: pick.date, price, direct: o.direct && pick.direct, airline: o.airline === pick.airline ? o.airline : [o.airline, pick.airline].filter(Boolean).join(" / "), seen: Math.min(o.seen || Infinity, pick.seen || Infinity) });
+        best.push({ date: o.date, ret: pick.date, price, off: Math.abs(Math.round((pick.date - o.date) / 864e5) - intent.stay), direct: o.direct && pick.direct, airline: o.airline === pick.airline ? o.airline : [o.airline, pick.airline].filter(Boolean).join(" / "), seen: Math.min(o.seen || Infinity, pick.seen || Infinity) });
         const mk = `${o.date.getFullYear()}-${String(o.date.getMonth() + 1).padStart(2, "0")}`;
         if (monthMin.has(mk) && (monthMin.get(mk) == null || price < monthMin.get(mk))) monthMin.set(mk, price);
       }
-      best.sort((a, b) => a.price - b.price || a.date - b.date);
+      best.sort((a, b) => a.price - b.price || a.off - b.off || a.date - b.date);
       return { from, to, months: [...monthMin].map(([m, min]) => ({ m, min })), best, currency: c.currency, intent };
     },
     link(r, d) {
@@ -1144,7 +1145,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     if (it.dates) got.push(["When", it.dates.length <= 4 ? it.dates.map(fmt).join(" or ") : `${fmt(it.dates[0])} to ${fmt(it.dates[it.dates.length - 1])}`]);
     else if (it.monthSet) got.push(["When", it.months.length > 1 ? `${monthName(it.months[0])} to ${monthName(it.months[it.months.length - 1])}` : monthName(it.months[0])]);
     else assumed.push(["When", "any day in the next 12 months (no date given)"]);
-    if (it.roundTrip) { got.push(["Trip", "round trip"]); (it.stayGiven ? got : assumed).push(["Stay", `${it.stay} nights${it.stayGiven ? "" : " (you didn't say how long)"}${ai.has("stay") ? ", guessed by AI" : ""}`]); }
+    if (it.roundTrip) { got.push(["Trip", "round trip"]); (it.stayGiven ? got : assumed).push(["Stay", `${it.stay} nights${it.stay > 3 ? `, ±${it.stayGiven ? 1 : 2}` : it.stayGiven ? " exactly" : ", ±1"}${it.stayGiven ? "" : " (you didn't say how long)"}${ai.has("stay") ? ", guessed by AI" : ""}`]); }
     else assumed.push(["Trip", "one-way (you didn't say return)"]);
     if (it.directOnly) got.push(["Stops", "direct only"]); else assumed.push(["Stops", "any number of stops"]);
     const pax = `${it.adults || 1} adult${(it.adults || 1) > 1 ? "s" : ""}${it.children ? `, ${it.children} child${it.children > 1 ? "ren" : ""}` : ""}${it.infants ? `, ${it.infants} infant${it.infants > 1 ? "s" : ""}` : ""}`;
