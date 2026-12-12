@@ -97,6 +97,20 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
 .sv{font-size:12px;color:#1a7f37;font-weight:500}
 .empty{grid-column:1/-1;text-align:center;color:#86868b;font-size:14px;padding:36px 0}
 .card:focus-visible,button:focus-visible{outline:2px solid #0a84ff;outline-offset:2px}
+.fl .sec{color:#1d1d1f;font-size:13px;margin:6px 2px -6px}
+.pickc{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px 14px;padding:16px 18px 14px;border-radius:18px;background:#1d1d1f;color:#fff;text-decoration:none;transition:transform .15s}.pickc:hover{transform:translateY(-1px)}
+.pickc .pl{min-width:0}.pickc b{font-size:17px;letter-spacing:-.01em}.pickc .pl span{display:block;margin-top:2px}
+.pickc .pr2{text-align:right}.pickc strong{display:block;font-size:24px;letter-spacing:-.02em}.pickc .pr2 em{display:block;font-style:normal;font-size:11.5px;color:#a1a1a6;margin-top:1px}
+.pickc.live small{color:#7ee2a0}
+.pickc .cta{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;border-radius:12px;background:#fff;color:#1d1d1f;font-style:normal;font-size:14px;font-weight:600}.pickc .cta svg{width:14px;height:14px}
+.acts .w{display:inline-flex;align-items:center;gap:6px}.acts .w svg{width:14px;height:14px}.acts .w.on{background:#1d1d1f;color:#fff;border-color:#1d1d1f;opacity:1}.acts>span{margin-left:4px}
+.months{height:104px}.months button{display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end;font-size:10px;color:#86868b;border-radius:8px;padding:2px 0;cursor:pointer}.months button:hover:not(:disabled) i{background:#c7c7cc}.months button:disabled{cursor:default}
+.months small{font-size:9.5px;font-weight:600;color:#86868b;white-space:nowrap}.months .best small,.months .best span{color:#1d1d1f;font-weight:700}.months .best i{background:#1d1d1f}
+.months .sel{background:#ececf0}.months .sel i{background:#1d1d1f}.months .sel span,.months .sel small{color:#1d1d1f;font-weight:700}
+.chips3{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:-4px}.chip{padding:6px 12px;border-radius:999px;border:1px solid #e3e3e8;background:#fff;font-size:12.5px;font-weight:600;color:#1d1d1f}.chip.on{background:#1d1d1f;color:#fff;border-color:#1d1d1f}
+.more{align-self:center;padding:8px 16px;border-radius:999px;background:#ececf0;font-size:13px;font-weight:600;margin-top:-4px}.more:hover{background:#e2e2e7}
+.hint.pad{padding:16px;text-align:center}
+.row .p em{color:#86868b}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}`;
 
   const S = { products: [], deep: null, filter: null, loading: false, stop: false, currency: "" };
@@ -1066,60 +1080,60 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
   }
   const ago = (t) => { if (!t) return ""; const h = Math.round((Date.now() - t) / 3600000); return h < 1 ? "seen just now" : h < 48 ? `seen ${h}h ago` : `seen ${Math.round(h / 24)}d ago`; };
 
-  async function verifyTop(r, list, cur) {
-    const rows = [...list.querySelectorAll(".row")];
-    let bestLive = null, checked = 0;
-    for (let i = 0; i < rows.length && i < 6 && !S.stop; i++) {
-      // keep checking while a cached fare could still beat the best live one
-      if (i >= 3 && (bestLive == null || r.best[i].price >= bestLive)) break;
-      const d = r.best[i], row = rows[i], em = row.querySelector(".p em");
-      em.textContent = "Checking live…"; em.className = "";
-      // same search the results page runs, so the number is exactly what Skyscanner shows; hidden tab only as a fallback
-      let res = await FLY.live(r, d).catch(() => ({ price: null }));
-      if (!res.price && !res.blocked && !res.none) res = await livePrice(FLY.link(r, d));
-      if (!row.isConnected) return;
-      if (res.blocked) {
-        rows.slice(i, 6).forEach((x, j) => { const e = x.querySelector(".p em"); if (/Checking/.test(e.textContent)) e.textContent = `Approx, ${ago(r.best[i + j].seen)}`; });
-        progress("Skyscanner asked to verify you're human, so live checks stopped. Open a date to see its live fare.", 1);
-        break;
+  async function verifyTop(r, list, cur, multi, npax) {
+    if (r._verifying) { r._again = [list, cur, multi, npax]; return; }
+    r._verifying = true;
+    const sheet = list.closest(".fl");
+    const refresh = () => {
+      // keep the answer card and header on the cheapest known price
+      const top = [...r.best].filter((d) => !d.noSeats).sort((a, b) => (a.live && !b.live ? -1 : !a.live && b.live ? 1 : (a.live || a.price) - (b.live || b.price)))[0];
+      const pk = sheet && sheet.querySelector("[data-pick]");
+      if (pk && top) fillPick(r, pk, top, cur, multi, npax);
+      const fromEl = sheet && sheet.parentElement && sheet.parentElement.querySelector(".route small.from");
+      if (fromEl && top) fromEl.textContent = `from ${cur(top.live || top.price)}${top.live ? " live" : ""}`;
+    };
+    let bestLive = null, checked = 0, blocked = false;
+    try {
+      const rows = [...list.querySelectorAll(".row")];
+      for (let i = 0; i < rows.length && i < 6 && !S.stop; i++) {
+        const d = r.best[rows[i].dataset.k];
+        if (!d) continue;
+        if (d.live) { if (bestLive == null || d.live < bestLive) bestLive = d.live; continue; }
+        if (d.liveTried) continue;
+        // keep checking while a recent fare could still beat the best live one
+        if (i >= 3 && bestLive != null && d.price >= bestLive) break;
+        d.checking = true; d.liveTried = true; rowStatus(rows[i], d, cur); if (i === 0) refresh();
+        let res = await FLY.live(r, d).catch(() => ({ price: null }));
+        if (!res.price && !res.blocked && !res.none) res = await livePrice(FLY.link(r, d));
+        d.checking = false;
+        if (res.blocked) { d.liveTried = false; blocked = true; rowStatus(rows[i], d, cur); break; }
+        checked++;
+        if (res.none) d.noSeats = true;
+        else if (res.price) { d.live = res.price; if (bestLive == null || res.price < bestLive) bestLive = res.price; }
+        if (rows[i].isConnected) rowStatus(rows[i], d, cur);
+        refresh();
       }
-      checked++;
-      if (res.none) { em.textContent = "No seats on this date now"; em.className = ""; continue; }
-      if (res.price) {
-        d.live = res.price;
-        row.querySelector(".p").firstChild.nodeValue = cur(res.price);
-        em.textContent = res.price === d.price ? "Live price" : `Live (was ${cur(d.price)})`;
-        em.className = "top";
-        if (bestLive == null || res.price < bestLive) bestLive = res.price;
-      } else em.textContent = `Approx, ${ago(d.seen)}`;
+    } finally { r._verifying = false; }
+    if (blocked) progress("Skyscanner asked to check you're human, so live checks paused. Tap any date to see its live fare.", 1);
+    // re-order the visible list by real prices
+    const rows = [...list.querySelectorAll(".row")];
+    if (list.isConnected && rows.length) {
+      const val = (row) => { const d = r.best[row.dataset.k]; return d.noSeats ? Infinity : d.live ? d.live - 1e9 : d.price; };
+      rows.sort((a, b) => val(a) - val(b)).forEach((row, i) => { row.querySelector(".n").textContent = i + 1; list.appendChild(row); });
     }
-    if (bestLive == null) return;
-    // live-checked dates first, ordered by live fare
-    const liveRows = rows.map((row, i) => ({ row, d: r.best[i] })).filter((x) => x.d.live).sort((a, b) => a.d.live - b.d.live);
-    liveRows.reverse().forEach(({ row }) => list.prepend(row));
-    [...list.querySelectorAll(".row .n")].forEach((n, i) => (n.textContent = i + 1));
-    const top = liveRows[liveRows.length - 1].d;
-    const fromEl = list.parentElement && list.parentElement.querySelector(".route small.from");
-    if (fromEl) fromEl.textContent = `from ${cur(top.live)} live`;
-    const pk = list.parentElement && list.parentElement.querySelector("[data-pick]");
-    if (pk) {
-      const rt1 = top.route || { from: r.from, to: r.to };
-      const f3 = (x) => x.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-      pk.href = FLY.link(r, top);
-      pk.querySelector("small").textContent = "Cheapest, checked live";
-      pk.querySelector("b").textContent = `${rt1.from.name} → ${rt1.to.name}`;
-      pk.querySelector("span").textContent = [top.ret ? `${f3(top.date)} → ${f3(top.ret)}` : f3(top.date), top.direct ? "Direct" : "1+ stops"].join(" · ");
-      pk.querySelector("strong").textContent = cur(top.live);
-    }
-    const off = liveRows.filter(({ d }) => d.live > d.price * 1.3);
-    if (off.length && !list.parentElement.querySelector(".stale")) {
+    const off = r.best.filter((d) => d.live && d.live > d.price * 1.3);
+    if (off.length && sheet && !sheet.querySelector(".stale")) {
       const p = document.createElement("p"); p.className = "hint stale";
-      p.textContent = `Heads up: the recent fares Skyscanner had for this route were stale (live prices came back up to ${Math.round(Math.max(...off.map(({ d }) => d.live / d.price)) * 100 - 100)}% higher). The live prices are the real ones.`;
+      p.textContent = `Some recent fares on this route were out of date (live prices came back up to ${Math.round(Math.max(...off.map((d) => d.live / d.price)) * 100 - 100)}% higher). Trust the live prices.`;
       list.after(p);
     }
-    progress(`Cheapest live fare: ${cur(top.live)} on ${top.date.toDateString()} (checked ${checked} dates live)`, 1);
-    const cur0 = H.list.find((e) => e.kind === "flights" && e.data === r);
-    if (cur0) cur0.txt = $(".status .txt").textContent;
+    if (bestLive != null && checked) {
+      const top = r.best.filter((d) => d.live).sort((a, b) => a.live - b.live)[0];
+      progress(`Cheapest live fare: ${cur(top.live)} on ${top.date.toDateString()}${npax > 1 ? ` (${cur(top.live * npax)} for ${npax})` : ""}`, 1);
+      const cur0 = H.list.find((e) => e.kind === "flights" && e.data === r);
+      if (cur0) cur0.txt = $(".status .txt").textContent;
+    }
+    if (r._again) { const a = r._again; r._again = null; if (a[0].isConnected) verifyTop(r, ...a); }
   }
 
   function mergeAI(it, ai, prompt = "") {
@@ -1342,51 +1356,50 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     head.className = "route";
     head.textContent = `${r.from.name} → ${r.to.name} `;
     const sm = document.createElement("small");
-    sm.textContent = r.best[0] ? `from ${cur(r.best[0].price)} est.` : "";
+    sm.textContent = r.best[0] ? `from ${cur(r.best[0].price)}` : "";
     sm.className = "from";
     head.appendChild(sm);
     wrap.appendChild(head);
+    const npax = (r.intent.adults || 1) + (r.intent.children || 0) + (r.intent.infants || 0);
+    const f2 = (x) => x.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+    const multi = !!(r.cities && r.cities.length > 1) || r.best.some((d) => d.route && (d.route.from.code !== r.best[0].route?.from.code || d.route.to.code !== r.best[0].route?.to.code));
     if (r.best[0]) {
-      // compare the cheapest find elsewhere, or watch it for a price drop
-      const b0 = r.best[0], cmp = FLY.compare(r, b0), rt0 = b0.route || { from: r.from, to: r.to };
+      // the answer first: the single cheapest date, bookable in one tap
+      const b0 = r.best[0];
+      const pick = document.createElement("a");
+      pick.className = "pickc"; pick.target = "_blank"; pick.rel = "noopener"; pick.dataset.pick = "1";
+      pick.innerHTML = '<div class="pl"><small></small><b></b><span></span></div><div class="pr2"><strong></strong><em></em></div><i class="cta">Book on Skyscanner<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3l5 5-5 5"/></svg></i>';
+      fillPick(r, pick, b0, cur, multi, npax);
+      wrap.appendChild(pick);
+
+      // then what you can do with it
+      const cmp = FLY.compare(r, b0), rt0 = b0.route || { from: r.from, to: r.to };
       const acts = document.createElement("div"); acts.className = "acts";
-      acts.innerHTML = '<span>Compare</span><a class="g" target="_blank" rel="noopener">Google Flights</a><a class="m" target="_blank" rel="noopener">MakeMyTrip</a><button type="button" class="w">Watch price</button>';
+      acts.innerHTML = '<button type="button" class="w"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 2.5a3.5 3.5 0 00-3.5 3.5c0 3-1.5 4.5-1.5 4.5h10S11.5 9 11.5 6A3.5 3.5 0 008 2.5zM6.6 13a1.5 1.5 0 002.8 0"/></svg>Alert me if it drops</button><span>Compare on</span><a class="g" target="_blank" rel="noopener">Google Flights</a><a class="m" target="_blank" rel="noopener">MakeMyTrip</a>';
       acts.querySelector(".g").href = cmp.google; if (cmp.mmt) acts.querySelector(".m").href = cmp.mmt; else acts.querySelector(".m").remove();
       const wb = acts.querySelector(".w");
       wb.onclick = async () => {
-        const mk = `${b0.date.getFullYear()}-${String(b0.date.getMonth() + 1).padStart(2, "0")}`;
-        const watch = { id: `${rt0.from.code}-${rt0.to.code}-${mk}-${b0.ret ? "rt" : "ow"}`, from: rt0.from.code, fromName: rt0.from.name, to: rt0.to.code, toName: rt0.to.name, month: mk, rt: !!b0.ret, stay: r.intent.stay, price: b0.live || b0.price, currency: r.currency, market: FLY.culture().market, locale: FLY.culture().locale, host: location.origin, link: FLY.link(r, b0), added: Date.now() };
+        const top = r.best.filter((d) => d.live).sort((a, b) => a.live - b.live)[0] || b0;
+        const rtw = top.route || { from: r.from, to: r.to };
+        const mk = `${top.date.getFullYear()}-${String(top.date.getMonth() + 1).padStart(2, "0")}`;
+        const watch = { id: `${rtw.from.code}-${rtw.to.code}-${mk}-${top.ret ? "rt" : "ow"}`, from: rtw.from.code, fromName: rtw.from.name, to: rtw.to.code, toName: rtw.to.name, month: mk, rt: !!top.ret, stay: r.intent.stay, price: top.live || top.price, currency: r.currency, market: FLY.culture().market, locale: FLY.culture().locale, host: location.origin, link: FLY.link(r, top), added: Date.now() };
+        wb.disabled = true;
         let res = await chrome.runtime.sendMessage({ type: "watch:add", watch }).catch((e) => ({ ok: false, error: String(e && e.message || e) }));
         if (!res || !res.ok) {
           // background is an older copy (extension not reloaded) or asleep: save it ourselves; the background picks it up on its next start
           try { const { watches = [] } = await chrome.storage.local.get("watches"); await chrome.storage.local.set({ watches: [...watches.filter((x) => x.id !== watch.id), { ...watch, last: watch.price, checked: Date.now() }].slice(-20) }); res = { ok: true, saved: true }; } catch (e) { res = { ok: false, error: String(e.message || e) }; }
         }
-        wb.textContent = res.ok ? "Watching" : "Couldn't watch"; wb.disabled = true;
-        if (!res.ok) progress(`Couldn't save the watch: ${res.error || "unknown error"}. Reload Rackr in your extensions page and try again.`, 1);
-        if (res && res.ok) progress(`Watching ${rt0.from.name} → ${rt0.to.name} in ${monthName(mk)}. Rackr checks every 6 hours and notifies you if it drops below ${cur(watch.price)}.`, 1);
+        wb.lastChild.nodeValue = res.ok ? `Alert set below ${cur(watch.price)}` : "Couldn't set alert";
+        wb.classList.toggle("on", !!res.ok);
+        if (!res.ok) { wb.disabled = false; progress(`Couldn't save the alert: ${res.error || "unknown error"}. Reload Rackr in your extensions page and try again.`, 1); }
+        else progress(`You'll get a notification if ${rtw.from.name} → ${rtw.to.name} in ${monthName(mk)} drops below ${cur(watch.price)}. Rackr checks every 6 hours.`, 1);
       };
       wrap.appendChild(acts);
-    }
-    if (r.cities && r.cities.length > 1 && r.best[0]) {
-      // the answer first: cheapest date on the cheapest route
-      const b0 = r.best[0], rt0 = b0.route || { from: r.from, to: r.to };
-      const pick = document.createElement("a");
-      pick.className = "pickc"; pick.href = FLY.link(r, b0); pick.target = "_blank"; pick.rel = "noopener";
-      pick.innerHTML = "<div><small>Cheapest found</small><b></b><span></span></div><strong></strong>";
-      pick.querySelector("b").textContent = `${rt0.from.name} → ${rt0.to.name}`;
-      const f2 = (x) => x.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-      pick.querySelector("span").textContent = [b0.ret ? `${f2(b0.date)} → ${f2(b0.ret)}` : f2(b0.date), b0.direct ? "Direct" : "1+ stops"].join(" · ");
-      pick.querySelector("strong").textContent = cur(b0.price);
-      const npax = (r.intent.adults || 1) + (r.intent.children || 0);
-      if (npax > 1) pick.querySelector("span").textContent += ` · about ${cur(b0.price * npax)} for ${npax}`;
-      pick.dataset.pick = "1";
-      pick.querySelector("small").textContent = "Cheapest date found";
-      wrap.appendChild(pick);
-      const c0 = r.cities[0];
+      const c0 = r.cities && r.cities[0];
       if (c0 && c0.price < b0.price * 0.95 && c0.city !== rt0.to.name) {
         // the grid's cheapest city had no matching calendar dates: say so instead of hiding it
         const h = document.createElement("p"); h.className = "hint";
-        h.textContent = `${c0.city} showed ${cur(c0.price)} in recent fares, but Skyscanner's calendar had no matching dates for it. Tap ${c0.city} below to check it.`;
+        h.textContent = `${c0.city} showed ${cur(c0.price)} recently, but no dates matched it. Tap ${c0.city} below to check its dates.`;
         wrap.appendChild(h);
       }
     }
@@ -1395,8 +1408,8 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const sec = document.createElement("div"); sec.className = "sec";
       sec.innerHTML = "<span></span><small></small>";
       const where = r.to.country ? r.to.country.name : r.to.name;
-      sec.firstChild.textContent = /^Anywhere/.test(where) ? `${r.cities.length} cheapest destinations, ${where.toLowerCase()}` : `All ${r.cities.length} destinations in ${where}`;
-      sec.lastChild.textContent = `${r.cities[0].rt ? "round-trip" : "one-way"}, per person · tap for dates`;
+      sec.firstChild.textContent = /^Anywhere/.test(where) ? `${r.cities.length} cheapest places, ${where.toLowerCase()}` : `All ${r.cities.length} destinations in ${where}`;
+      sec.lastChild.textContent = `${r.cities[0].rt ? "return" : "one-way"}, per person · tap one`;
       const box = document.createElement("div"); box.className = "cities" + (new Set(r.cities.map((x) => x.origin.code)).size === 1 && !r.cities.some((x) => x.country) ? " one" : "");
       const lo = r.cities[0].price, hi = Math.max(lo + 1, ...r.cities.map((x) => x.price));
       r.cities.forEach((x, i) => {
@@ -1407,80 +1420,134 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         a.querySelector("strong").textContent = cur(x.price);
         a.querySelector("span").textContent = [x.country, `from ${x.origin.name}`].filter(Boolean).join(" · ");
         a.querySelector("i").style.setProperty("--w", `${Math.round(100 - ((x.price - lo) / (hi - lo)) * 85)}%`);
-        a.title = `${x.origin.name} → ${x.city}: ${cur(x.price)} (recent fare)`;
+        a.title = `${x.origin.name} → ${x.city}: from ${cur(x.price)} (recent fare). Tap for its cheapest dates.`;
         a.addEventListener("click", () => ask(`${x.origin.name} to ${x.city}${r.intent.roundTrip ? ` return ${r.intent.stay} nights` : ""}`, { intent: { ...r.intent, from: x.origin.code, to: x.city, dates: undefined, blocked: undefined, partialOk: undefined, capped: undefined, explore: false, saidAnywhere: false, visaFree: false, scope: "both", aiFilled: [] }, confirmed: true }));
         box.appendChild(a);
       });
-      const sec2 = document.createElement("div"); sec2.className = "sec";
-      sec2.innerHTML = "<span>Cheapest dates on the top routes</span><small></small>";
-      sec2.lastChild.textContent = [...new Set(r.best.slice(0, 30).map((d) => d.route && d.route.to.name).filter(Boolean))].join(", ");
-      wrap.append(sec, box, sec2);
+      wrap.append(sec, box);
     }
+    if (!r.best.length) {
+      const p = document.createElement("p"); p.className = "hint"; p.textContent = "No fares found for that. Try more months, allow stops, or raise the price cap.";
+      wrap.appendChild(p);
+      grid.appendChild(wrap);
+      rememberLater("flights", r);
+      return;
+    }
+    // date list with quick filters: tap a month, or show direct flights only
+    const st = { month: null, direct: false };
+    const sec2 = document.createElement("div"); sec2.className = "sec";
+    sec2.innerHTML = "<span></span><small></small>";
+    const nRoutes = new Set(r.best.map((d) => d.route ? d.route.from.code + d.route.to.code : "")).size;
+    sec2.firstChild.textContent = nRoutes > 1 ? "Cheapest dates, all routes" : "Cheapest dates";
+    sec2.lastChild.textContent = "tap a date to book";
+    wrap.appendChild(sec2);
+    let bars = null;
+    const ym = (d) => `${d.date.getFullYear()}-${String(d.date.getMonth() + 1).padStart(2, "0")}`;
     if (r.months.length > 1 && !r.intent.dates) {
       const priced = r.months.filter((x) => x.min != null);
       const hi = Math.max(1, ...priced.map((x) => x.min)), lo = Math.min(...priced.map((x) => x.min));
-      const bars = document.createElement("div");
+      const short = (n) => n >= 100000 ? `${(n / 100000).toFixed(1).replace(/\.0$/, "")}L` : n >= 1000 ? `${Math.round(n / 100) / 10}k`.replace(/\.0k$/, "k") : String(Math.round(n));
+      bars = document.createElement("div");
       bars.className = "months";
       bars.style.gridTemplateColumns = `repeat(${r.months.length},1fr)`;
       for (const x of r.months) {
-        const d = document.createElement("div");
-        if (x.min === lo) d.className = "best";
-        d.title = x.min ? `${monthName(x.m)}: ${cur(x.min)}` : `${monthName(x.m)}: no data`;
+        const d = document.createElement("button"); d.type = "button";
+        if (x.min === lo) d.classList.add("best");
+        if (x.min == null) d.disabled = true;
+        d.dataset.m = x.m;
+        d.title = x.min ? `${monthName(x.m)}: from ${cur(x.min)}. Tap to see only ${monthName(x.m)}.` : `${monthName(x.m)}: no fares`;
+        const pz = document.createElement("small"); pz.textContent = x.min ? short(x.min) : "–";
         const bar = document.createElement("i");
-        bar.style.height = x.min ? `${hi === lo ? 60 : 18 + ((x.min - lo) / (hi - lo)) * 82}%` : "3px";
+        bar.style.height = x.min ? `${hi === lo ? 60 : 18 + ((x.min - lo) / (hi - lo)) * 72}%` : "3px";
         const lab = document.createElement("span");
         lab.textContent = new Date(`${x.m}-01T00:00:00`).toLocaleString(undefined, { month: "short" });
-        d.append(bar, lab);
+        d.append(pz, bar, lab);
+        d.onclick = () => { st.month = st.month === x.m ? null : x.m; draw(true); };
         bars.appendChild(d);
       }
       wrap.appendChild(bars);
     }
-    if (!r.best.length) {
-      const p = document.createElement("p"); p.className = "hint"; p.textContent = "No fares in that range. Try more months, drop 'direct', or raise the price cap.";
-      wrap.appendChild(p);
-    } else {
-      const list = document.createElement("div");
-      list.className = "rows";
-      const base = r.best[0].price;
-      const order = r.verified ? [...r.best.filter((d) => d.live).sort((a, b) => a.live - b.live), ...r.best.filter((d) => !d.live)] : r.best;
-      order.slice(0, r.intent.top || 15).forEach((d, i) => {
+    const chips = document.createElement("div"); chips.className = "chips3";
+    const hasDirect = r.best.some((d) => d.direct), hasStops = r.best.some((d) => !d.direct);
+    wrap.appendChild(chips);
+    const list = document.createElement("div");
+    list.className = "rows";
+    wrap.appendChild(list);
+    const more = document.createElement("button"); more.type = "button"; more.className = "more";
+    wrap.appendChild(more);
+    let limit = r.intent.top || 10;
+    const draw = (refilter) => {
+      if (refilter) limit = r.intent.top || 10;
+      chips.innerHTML = "";
+      const chip = (label, on, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (on ? " on" : ""); b.textContent = label; b.onclick = fn; chips.appendChild(b); };
+      if (hasDirect && hasStops) chip("Direct only", st.direct, () => { st.direct = !st.direct; draw(true); });
+      if (st.month) chip(`${monthName(st.month)}  ×`, true, () => { st.month = null; draw(true); });
+      chips.hidden = !chips.children.length;
+      if (bars) bars.querySelectorAll("button").forEach((b) => b.classList.toggle("sel", b.dataset.m === st.month));
+      const pool = r.best.filter((d) => (!st.direct || d.direct) && (!st.month || ym(d) === st.month));
+      const val = (d) => d.live || d.price;
+      const order = [...pool.filter((d) => d.live), ...pool.filter((d) => !d.live)].sort((a, b) => (a.live && !b.live ? -1 : !a.live && b.live ? 1 : val(a) - val(b)));
+      list.innerHTML = "";
+      order.slice(0, limit).forEach((d, i) => {
         const a = document.createElement("a");
         a.className = "row"; a.href = FLY.link(r, d); a.target = "_blank"; a.rel = "noopener";
+        a.dataset.k = r.best.indexOf(d);
         a.innerHTML = `<span class="n"></span><div><b></b><span></span></div><div class="p"><em></em></div>`;
         a.querySelector(".n").textContent = i + 1;
-        const fmt = (x) => x.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-        a.querySelector("b").textContent = d.ret ? `${fmt(d.date)} → ${fmt(d.ret)}` : d.date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+        a.querySelector("b").textContent = d.ret ? `${f2(d.date)} → ${f2(d.ret)}` : f2(d.date);
         const nights = d.ret ? Math.round((d.ret - d.date) / 86400000) : 0;
-        a.querySelector("div span").textContent = [d.route ? `${d.route.from.name} → ${d.route.to.name}` : "", String(d.airline).split(" / ").map((x) => AIRLINES[x] || x).join(" / "), d.direct ? "Direct" : "1+ stops", nights ? `${nights} nights` : ""].filter(Boolean).join(" · ");
+        a.querySelector("div span").textContent = [d.route && nRoutes > 1 ? `${d.route.from.name} → ${d.route.to.name}` : "", airlineName(d.airline), d.direct ? "Direct" : "1+ stops", nights ? `${nights} nights` : ""].filter(Boolean).join(" · ");
         const p = a.querySelector(".p");
-        p.prepend(cur(d.price));
-        const em = p.querySelector("em");
-        if (d.live) { p.firstChild.nodeValue = cur(d.live); em.textContent = d.live === d.price ? "Live price" : `Live (was ${cur(d.price)})`; em.className = "top"; }
-        else em.textContent = i < 3 && !r.verified ? "Checking live…" : `Approx, ${ago(d.seen)}`;
+        p.prepend(cur(val(d)));
+        rowStatus(a, d, cur);
         list.appendChild(a);
       });
-      wrap.appendChild(list);
-      const note = document.createElement("p");
-      note.className = "hint";
-      note.textContent = "All prices are per person. Live = just checked on Skyscanner, bookable now. Approx = fares other people saw recently; they can be stale, so Rackr live-checks the top dates and re-ranks by the real price." + (r.intent.cabin && r.intent.cabin !== "economy" ? " Approx prices and the city grid are economy (Skyscanner only keeps those); live prices are for the cabin you picked." : "");
-      wrap.appendChild(note);
-      if (r.best.length < 4 && !r.intent.dates) {
-        // thin cached data (small airports, rare routes): say so instead of pretending this is the full picture
-        const thin = document.createElement("p"); thin.className = "hint";
-        const rt = r.best[0].route || { from: r.from, to: r.to };
-        const a = document.createElement("a"); a.target = "_blank"; a.rel = "noopener"; a.textContent = "See every date on Skyscanner";
-        a.href = `${location.origin}/transport/flights/${rt.from.code.toLowerCase()}/${rt.to.code.toLowerCase()}/?adultsv2=1&cabinclass=economy&rtn=${r.intent.roundTrip ? 1 : 0}`;
-        thin.textContent = `Skyscanner only has recent prices for ${r.best.length} date${r.best.length > 1 ? "s" : ""} on this route, so cheaper days may exist. `;
-        thin.appendChild(a);
-        wrap.appendChild(thin);
-      }
+      if (!order.length) { const e = document.createElement("p"); e.className = "hint pad"; e.textContent = "No dates match. Clear a filter above."; list.appendChild(e); }
+      more.hidden = order.length <= limit;
+      more.textContent = `Show ${Math.min(10, order.length - limit)} more dates`;
+      if (!H.restoring) verifyTop(r, list, cur, multi, npax);
+    };
+    more.onclick = () => { limit += 10; draw(); };
+    draw();
+    const note = document.createElement("p");
+    note.className = "hint";
+    note.textContent = `Prices are per person${npax > 1 ? `, for ${npax} travellers` : ""}. "Live" was checked on Skyscanner just now and should match what you see there. "Seen" prices are recent fares that may have changed; Rackr checks the cheapest ones live and re-orders them.` + (r.intent.cabin && r.intent.cabin !== "economy" ? ` The destination grid shows economy fares; live prices are ${r.intent.cabin}.` : "");
+    wrap.appendChild(note);
+    if (r.best.length < 4 && !r.intent.dates) {
+      // thin cached data (small airports, rare routes): say so instead of pretending this is the full picture
+      const thin = document.createElement("p"); thin.className = "hint";
+      const a = document.createElement("a"); a.target = "_blank"; a.rel = "noopener"; a.textContent = "See every date on Skyscanner";
+      a.href = FLY.link(r, r.best[0]).replace(/\/\d{6}\/(\d{6}\/)?\?/, "/?");
+      thin.textContent = `Skyscanner only has recent prices for ${r.best.length} date${r.best.length > 1 ? "s" : ""} on this route, so cheaper days may exist. `;
+      thin.appendChild(a);
+      wrap.appendChild(thin);
     }
     grid.appendChild(wrap);
-    gsap.from(grid.querySelectorAll(".city, .row, .months div"), { opacity: 0, y: 8, stagger: { amount: 0.35 }, duration: 0.35, ease: "power2.out" });
-    const list = wrap.querySelector(".rows");
-    const restoring = H.restoring;
+    gsap.from(grid.querySelectorAll(".pickc, .city, .row, .months button"), { opacity: 0, y: 8, stagger: { amount: 0.35 }, duration: 0.35, ease: "power2.out" });
     rememberLater("flights", r);
-    if (list && !restoring && !r.verified) { r.verified = true; verifyTop(r, list, cur); }
+  }
+
+  const airlineName = (a) => String(a || "").split(" / ").filter(Boolean).map((x) => AIRLINES[x] || x).join(" / ");
+  function rowStatus(a, d, cur) {
+    const em = a.querySelector(".p em");
+    em.className = "";
+    if (d.live) { em.textContent = d.live === d.price ? "Live" : d.live < d.price ? `Live, down from ${cur(d.price)}` : `Live, was ${cur(d.price)}`; em.className = "top"; }
+    else if (d.checking) em.textContent = "Checking live…";
+    else if (d.noSeats) em.textContent = "Sold out now";
+    else em.textContent = `Seen ${ago(d.seen).replace(/^seen /, "") || "recently"}`;
+    if (d.live) a.querySelector(".p").firstChild.nodeValue = cur(d.live);
+  }
+  function fillPick(r, pk, d, cur, multi, npax) {
+    const rt = d.route || { from: r.from, to: r.to };
+    const dates = d.ret ? `${d.date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} → ${d.ret.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}` : d.date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+    const price = d.live || d.price;
+    pk.href = FLY.link(r, d);
+    pk.querySelector("small").textContent = d.live ? "Cheapest date · live price" : d.checking ? "Cheapest date · checking live price…" : "Cheapest date · recent price";
+    pk.querySelector("b").textContent = multi ? `${rt.from.name} → ${rt.to.name}` : dates;
+    pk.querySelector(".pl span").textContent = [multi ? dates : "", airlineName(d.airline), d.direct ? "Direct" : "1+ stops"].filter(Boolean).join(" · ");
+    pk.querySelector("strong").textContent = cur(price);
+    pk.querySelector(".pr2 em").textContent = npax > 1 ? `per person · ${cur(price * npax)} total` : "per person";
+    pk.classList.toggle("live", !!d.live);
   }
 
   // ---------------- apply to the page ----------------
