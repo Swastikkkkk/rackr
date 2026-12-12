@@ -111,6 +111,9 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
 .vby{font-size:13px;font-weight:600;color:#1d1d1f;padding:8px 12px;border-radius:12px;background:#f5f5f7}.va span i{display:block;font-style:normal;font-size:11.5px;font-weight:500;color:#86868b;margin-top:2px}.va.main span i{color:#a1a1a6}
 .visa .vf{font-size:11.5px;color:#86868b;line-height:1.45}
 .vbad{display:inline-block;align-self:flex-start;margin-top:3px;padding:1px 6px;border-radius:6px;font-style:normal;font-size:10.5px;font-weight:600;background:#ececf0;color:#3a3a3c}.vbad[data-s=free],.vbad[data-s=voa]{background:#e3f6e8;color:#1a7f37}.vbad[data-s=visa]{background:#fdecea;color:#b3261e}.vbad[data-s=eta],.vbad[data-s=evisa]{background:#e8f0fe;color:#0a58ca}.city.top .vbad{background:#3a3a3c;color:#fff}
+.vtr:empty{display:none}.vtr{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:#f5f5f7}.vtr small{font-size:12px;font-weight:700;color:#1d1d1f}.vtr p{font-size:12.5px;line-height:1.45;color:#3a3a3c}.vtr p.tip{color:#6e6e73}
+.flg{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.flg i{font-style:normal;font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;background:#ececf0;color:#3a3a3c}.flg i.warn{background:#fff4e5;color:#8a4b00}.flg i.bad{background:#fdecea;color:#b3261e}
+.pdet{margin-top:8px;display:flex;flex-direction:column;gap:3px}.pdet p{font-size:12px;color:#d1d1d6;line-height:1.4}.pdet p.src{color:#a1a1a6;font-size:11.5px}.pdet p.alt{color:#7ee2a0;font-size:11.5px}.pickc .flg i{background:#3a3a3c;color:#f5f5f7}.pickc .flg i.warn{background:#5a3d10;color:#ffd79a}.pickc .flg i.bad{background:#5c1d18;color:#ffb4ab}
 .fl .sec{color:#1d1d1f;font-size:13px;margin:6px 2px -6px}
 .pickc{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px 14px;padding:16px 18px 14px;border-radius:18px;background:#1d1d1f;color:#fff;text-decoration:none;transition:transform .15s}.pickc:hover{transform:translateY(-1px)}
 .pickc .pl{min-width:0}.pickc b{font-size:17px;letter-spacing:-.01em}.pickc .pl span{display:block;margin-top:2px}
@@ -930,10 +933,57 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (!its || !its.context || its.context.status === "failure") return { price: null };
       let res = its.results || [];
       if (it.directOnly) res = res.filter((x) => (x.legs || []).every((l) => !l.stopCount));
-      const prices = res.map((x) => x.price && x.price.raw).filter((p) => p > 0);
-      if (!prices.length) return { price: null, none: its.context.status === "complete" };
+      res = res.filter((x) => x.price && x.price.raw > 0);
+      if (!res.length) return { price: null, none: its.context.status === "complete" };
       const pax = adults + (it.children || 0) + (it.infants || 0);
-      return { price: Math.round(Math.min(...prices) / pax), total: Math.min(...prices), complete: its.context.status === "complete", count: res.length };
+      res.sort((a, b) => a.price.raw - b.price.raw);
+      const agents = Object.fromEntries((its.agents || []).map((a) => [a.id, a.name]));
+      const cheap = res[0];
+      const itin = FLY.itin(cheap, agents);
+      // a much shorter trip for a little more: worth offering
+      const dur = (x) => (x.legs || []).reduce((t, l) => t + (l.durationInMinutes || 0), 0);
+      const alt = res.slice(1, 60).filter((x) => x.price.raw <= cheap.price.raw * 1.2 && dur(x) <= dur(cheap) * 0.7 && dur(cheap) - dur(x) >= 120).sort((a, b) => a.price.raw - b.price.raw)[0];
+      return { price: Math.round(cheap.price.raw / pax), total: cheap.price.raw, complete: its.context.status === "complete", count: res.length, sites: (its.agents || []).length, itin, alt: alt ? { price: Math.round(alt.price.raw / pax), saves: dur(cheap) - dur(alt), itin: FLY.itin(alt, agents) } : null };
+    },
+    // one live itinerary, boiled down to what a traveller needs to judge it
+    itin(x, agents = {}) {
+      const legs = (x.legs || []).map((l) => {
+        const seg = l.segments || [];
+        const stops = [];
+        for (let i = 0; i < seg.length - 1; i++) {
+          const a = seg[i], b = seg[i + 1];
+          const mins = Math.round((new Date(b.departure) - new Date(a.arrival)) / 60000);
+          const night = new Date(a.arrival).getHours() < 6 || new Date(b.departure).getHours() < 6 || new Date(b.departure).getDate() !== new Date(a.arrival).getDate();
+          stops.push({ code: a.destination.displayCode, city: (a.destination.parent && a.destination.parent.name) || a.destination.name, cc: a.destination.countryId, mins, changeAirport: a.destination.displayCode !== b.origin.displayCode, night });
+        }
+        return { from: l.origin.displayCode, to: l.destination.displayCode, toCc: seg.length ? seg[seg.length - 1].destination.countryId : null, dep: l.departure, arr: l.arrival, days: l.timeDeltaInDays || 0, mins: l.durationInMinutes, stops, flights: seg.map((g) => `${(g.marketingCarrier && g.marketingCarrier.displayCode) || ""} ${g.flightNumber || ""}`.trim()), carriers: [...new Set(seg.map((g) => g.marketingCarrier && g.marketingCarrier.name).filter(Boolean))] };
+      });
+      const po = (x.pricingOptions || [])[0];
+      const agent = po && po.agentIds && agents[po.agentIds[0]];
+      return { legs, selfTransfer: !!x.isSelfTransfer, protectedSelf: !!x.isProtectedSelfTransfer, refundable: !!(x.farePolicy && (x.farePolicy.isCancellationAllowed || x.farePolicy.isPartiallyRefundable)), changeable: !!(x.farePolicy && (x.farePolicy.isChangeAllowed || x.farePolicy.isPartiallyChangeable)), agent, options: (x.pricingOptions || []).length };
+    },
+    // warnings a traveller should see before booking
+    flags(itin) {
+      const out = [];
+      if (!itin) return out;
+      const V = globalThis.RackrVisa;
+      const hm = (m) => `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
+      for (const l of itin.legs) {
+        for (const st of l.stops) {
+          if (st.mins >= 12 * 60) out.push({ bad: 1, t: `${hm(st.mins)} layover in ${st.city}` });
+          else if (st.mins >= 6 * 60) out.push({ warn: 1, t: `Long layover: ${hm(st.mins)} in ${st.city}` });
+          else if (st.mins < 75 && st.cc !== "IN") out.push({ warn: 1, t: `Tight connection: ${st.mins}m in ${st.city}` });
+          if (st.night && st.mins >= 3 * 60) out.push({ warn: 1, t: `Overnight layover in ${st.city}` });
+          if (st.changeAirport) out.push({ bad: 1, t: `Change airports in ${st.city}` });
+          if (V) {
+            const tv = V.transit({ cc: st.cc, mins: st.mins, changeAirport: st.changeAirport, selfTransfer: itin.selfTransfer, destCc: l.toCc, destSchengen: V.SCHENGEN.includes(l.toCc) });
+            if (tv && tv.need) out.push({ bad: 1, visa: 1, t: tv.label, note: tv.note, link: tv.link });
+          }
+        }
+        if (l.days > 0) out.push({ info: 1, t: `Lands ${l.days === 1 ? "next day" : `+${l.days} days`}` });
+      }
+      if (itin.selfTransfer) out.push({ bad: 1, t: itin.protectedSelf ? "Separate tickets (protected): collect and re-check bags" : "Separate tickets: collect bags and check in again, no protection if you miss it" });
+      return out;
     },
     // same trip on Google Flights / MakeMyTrip, to compare
     compare(r, d) {
@@ -1107,6 +1157,8 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const top = [...r.best].filter((d) => !d.noSeats).sort((a, b) => (a.live && !b.live ? -1 : !a.live && b.live ? 1 : (a.live || a.price) - (b.live || b.price)))[0];
       const pk = sheet && sheet.querySelector("[data-pick]");
       if (pk && top) fillPick(r, pk, top, cur, multi, npax);
+      const vtr = sheet && sheet.querySelector(".visa .vtr");
+      if (vtr && top && top.itin && FLY.culture().market === "IN") fillTransit(vtr, top.itin);
       const fromEl = sheet && sheet.parentElement && sheet.parentElement.querySelector(".route small.from");
       if (fromEl && top) fromEl.textContent = `from ${cur(top.live || top.price)}${top.live ? " live" : ""}`;
     };
@@ -1120,7 +1172,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         if (!res.price && !res.blocked && !res.none) res = await livePrice(FLY.link(r, d));
         d.checking = false;
         if (res.blocked) { d.liveTried = false; blocked = true; }
-        else { checked++; if (res.none) d.noSeats = true; else if (res.price) { d.live = res.price; if (bestLive == null || res.price < bestLive) bestLive = res.price; } }
+        else { checked++; if (res.none) d.noSeats = true; else if (res.price) { d.live = res.price; d.itin = res.itin; d.alt = res.alt; d.sites = res.sites; if (bestLive == null || res.price < bestLive) bestLive = res.price; } }
         if (row.isConnected) rowStatus(row, d, cur);
         refresh();
       };
@@ -1555,6 +1607,16 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
 
   // ---------------- visa: what an Indian passport needs, official links only, and the trip details for the form ----------------
   const VSHORT = { free: "Visa-free", voa: "Visa on arrival", eta: "Online pass", evisa: "e-Visa", visa: "Visa needed", unknown: "" };
+  // layover visas for the chosen itinerary (filled once the live check knows the route)
+  function fillTransit(box, itin) {
+    box.innerHTML = "";
+    const fl = FLY.flags(itin).filter((f) => f.visa);
+    const stops = itin.legs.flatMap((l) => l.stops);
+    if (!stops.length) return;
+    const h = document.createElement("small"); h.textContent = fl.length ? "Transit visa needed for this route" : `Layovers on this route: ${[...new Set(stops.map((x) => x.city))].join(", ")}, no transit visa needed for Indians`; box.appendChild(h);
+    fl.forEach((f) => { const p = document.createElement("p"); p.textContent = f.note; box.appendChild(p); if (f.link) { const a = document.createElement("a"); a.className = "va"; a.href = f.link; a.target = "_blank"; a.rel = "noopener"; a.textContent = `${f.t}: official info`; box.appendChild(a); } });
+    if (fl.length) { const p = document.createElement("p"); p.className = "tip"; p.textContent = "Or pick a date with a different route: tap \"Direct only\" or another date below."; box.appendChild(p); }
+  }
   function visaBadge(country, r) {
     const V = globalThis.RackrVisa;
     if (!V || !country || FLY.culture().market !== "IN") return null;
@@ -1569,9 +1631,13 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     const fromCc = V.airportCc(rt.from.code, rt.from.name) || "IN";
     const W = globalThis.RackrWorld || { countries: {} };
     const nights = d.ret ? Math.round((d.ret - d.date) / 86400000) : null;
+    const L0 = d.itin && d.itin.legs[0], L1 = d.itin && d.itin.legs[1];
+    const arrive = L0 && L0.arr ? L0.arr.slice(0, 10) : iso(d.date), leave = L1 && L1.dep ? L1.dep.slice(0, 10) : d.ret ? iso(d.ret) : null;
+    const nights2 = leave ? Math.round((new Date(leave) - new Date(arrive)) / 86400000) : null;
     return {
       toCc, fromCc, country: W.countries[toCc] || r.to.name, fromCountry: W.countries[fromCc] || "",
-      arrive: iso(d.date), leave: d.ret ? iso(d.ret) : null, nights, days: nights != null ? nights + 1 : null,
+      arrive, arriveTime: L0 && L0.arr ? L0.arr.slice(11, 16) : "", leave, leaveTime: L1 && L1.dep ? L1.dep.slice(11, 16) : "", nights: nights2, days: nights2 != null ? nights2 + 1 : null,
+      flightIn: L0 ? L0.flights[L0.flights.length - 1].replace(/\s+/g, "") : "", flightOut: L1 ? L1.flights[0].replace(/\s+/g, "") : "", exact: !!L0,
       entry: { code: /^[A-Z]{3}$/.test(rt.to.code) ? rt.to.code : "", city: rt.to.name }, exit: d.ret ? { code: /^[A-Z]{3}$/.test(rt.to.code) ? rt.to.code : "", city: rt.to.name } : null, from: { code: /^[A-Z]{3}$/.test(rt.from.code) ? rt.from.code : "", city: rt.from.name },
       airline: airlineName(d.airline), travellers: (r.intent.adults || 1) + (r.intent.children || 0) + (r.intent.infants || 0), purpose: "Tourism", saved: Date.now(),
     };
@@ -1586,7 +1652,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     if (!v) return null;
     const box = document.createElement("div"); box.className = "visa";
     const fmt = (s) => new Date(s + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-    box.innerHTML = '<div class="vh"><div><small></small><b></b></div><span class="vs"></span></div><p class="vn"></p><div class="vw"></div><div class="vl"></div><div class="vb"></div><details class="vd"><summary>Documents to keep ready</summary><ul></ul></details><button type="button" class="vgo">Get my visa form ready</button><div class="vt" hidden></div><p class="vf"></p>';
+    box.innerHTML = '<div class="vh"><div><small></small><b></b></div><span class="vs"></span></div><p class="vn"></p><div class="vw"></div><div class="vtr"></div><div class="vl"></div><div class="vb"></div><details class="vd"><summary>Documents to keep ready</summary><ul></ul></details><button type="button" class="vgo">Get my visa form ready</button><div class="vt" hidden></div><p class="vf"></p>';
     box.querySelector("small").textContent = indian ? `Visa · Indian passport · checked ${v.verified ? V.CHECKED : "Jul 2026"}` : "Visa · depends on your passport";
     box.querySelector("b").textContent = `Visa for ${v.name}`;
     const vs = box.querySelector(".vs");
@@ -1635,7 +1701,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (indian) v.before.forEach(([l, u, win], i) => { if (win) rem.push({ id: `${idb}-card${i}`, when: at10(addD(arr2, -win)), title: `Fill your ${v.name} arrival form now`, msg: `${l.split(",")[0]}: it's free and needed before you land on ${f1(arr2)}. Tap to open the official site.`, link: u }); });
       if (rem.length) { const rr = await chrome.runtime.sendMessage({ type: "trip:remind", reminders: rem }).catch(() => null); trip.reminded = !!(rr && rr.ok); trip.remCount = rem.length; }
       sheet.innerHTML = ""; sheet.hidden = false;
-      const rows = [["Arrival date", fmt(trip.arrive)], trip.leave && ["Departure date", fmt(trip.leave)], trip.days && ["Length of stay", `${trip.days} days (${trip.nights} nights)`], ["Port of entry", trip.entry.code ? `${trip.entry.city} airport (${trip.entry.code})` : `${trip.entry.city} (airport is on your ticket)`], trip.exit && ["Port of exit", trip.exit.code ? `${trip.exit.city} airport (${trip.exit.code})` : `${trip.exit.city} (airport is on your ticket)`], ["Flying from", `${trip.from.city}${trip.from.code ? ` (${trip.from.code})` : ""}${trip.fromCountry ? ", " + trip.fromCountry : ""}`], trip.airline && ["Airline", trip.airline], ["Travellers", String(trip.travellers)], ["Purpose of visit", "Tourism"]].filter(Boolean);
+      const rows = [["Arrival date", fmt(trip.arrive) + (trip.arriveTime ? `, ${trip.arriveTime}` : "")], trip.flightIn && ["Arriving flight", trip.flightIn], trip.leave && ["Departure date", fmt(trip.leave) + (trip.leaveTime ? `, ${trip.leaveTime}` : "")], trip.flightOut && ["Departing flight", trip.flightOut], trip.days && ["Length of stay", `${trip.days} days (${trip.nights} nights)`], ["Port of entry", trip.entry.code ? `${trip.entry.city} airport (${trip.entry.code})` : `${trip.entry.city} (airport is on your ticket)`], trip.exit && ["Port of exit", trip.exit.code ? `${trip.exit.city} airport (${trip.exit.code})` : `${trip.exit.city} (airport is on your ticket)`], ["Flying from", `${trip.from.city}${trip.from.code ? ` (${trip.from.code})` : ""}${trip.fromCountry ? ", " + trip.fromCountry : ""}`], trip.airline && ["Airline", trip.airline], ["Travellers", String(trip.travellers)], ["Purpose of visit", "Tourism"]].filter(Boolean);
       for (const [k, val] of rows) {
         const row = document.createElement("div"); row.className = "vr";
         row.innerHTML = '<span></span><b></b><button type="button">Copy</button>';
@@ -1644,7 +1710,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         sheet.appendChild(row);
       }
       const p = document.createElement("p"); p.className = "hint";
-      p.textContent = (trip.reminded ? `Rackr will remind you ${trip.remCount === 1 ? "once" : `${trip.remCount} times`}: when to apply and when to fill the arrival form. ` : "") + "Saved. Open the official form above, then click the Rackr icon on that page and press \"Fill trip details\": Rackr fills the dates, airports, stay length and purpose. You type your own name, passport and payment details. Check the arrival date on your ticket, overnight flights land the next day.";
+      p.textContent = (trip.reminded ? `Rackr will remind you ${trip.remCount === 1 ? "once" : `${trip.remCount} times`}: when to apply and when to fill the arrival form. ` : "") + "Saved. Open the official form above, then click the Rackr icon on that page and press \"Fill trip details\": Rackr fills the dates, airports, stay length and purpose. You type your own name, passport and payment details. " + (trip.exact ? "Dates and flight numbers are from the live fare Rackr checked; use the ones on your ticket if you book a different flight." : "Check the arrival date on your ticket, overnight flights land the next day.");
       sheet.appendChild(p);
       go.hidden = true;
     };
@@ -1691,6 +1757,21 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     else if (d.noSeats) em.textContent = "Sold out now";
     else em.textContent = `Seen ${ago(d.seen).replace(/^seen /, "") || "recently"}`;
     if (d.live) a.querySelector(".p").firstChild.nodeValue = cur(d.live);
+    if (d.itin) {
+      const sub = a.querySelector("div span");
+      sub.textContent = d.itin.legs.map((l, i) => (d.itin.legs.length > 1 ? (i ? "Back " : "Out ") : "") + legLine(l)).join("\n");
+      sub.style.whiteSpace = "pre-line";
+      let fl = a.querySelector(".flg");
+      if (!fl) { fl = document.createElement("div"); fl.className = "flg"; sub.after(fl); }
+      fl.innerHTML = "";
+      FLY.flags(d.itin).forEach((f) => { const c = document.createElement("i"); c.className = f.bad ? "bad" : f.warn ? "warn" : ""; c.textContent = f.t; if (f.note) c.title = f.note; fl.appendChild(c); });
+    }
+  }
+  const hm = (m) => `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
+  const hhmm = (iso) => iso ? iso.slice(11, 16) : "";
+  function legLine(l) {
+    const stops = l.stops.length ? `${l.stops.length} stop${l.stops.length > 1 ? "s" : ""} ${l.stops.map((x) => `${x.code} ${hm(x.mins)}`).join(", ")}` : "Direct";
+    return `${hhmm(l.dep)} → ${hhmm(l.arr)}${l.days ? ` (+${l.days})` : ""} · ${hm(l.mins)} · ${stops} · ${l.flights.join(", ")}`;
   }
   function fillPick(r, pk, d, cur, multi, npax) {
     const rt = d.route || { from: r.from, to: r.to };
@@ -1703,6 +1784,19 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     pk.querySelector("strong").textContent = cur(price);
     pk.querySelector(".pr2 em").textContent = npax > 1 ? `per person · ${cur(price * npax)} total` : "per person";
     pk.classList.toggle("live", !!d.live);
+    let det = pk.querySelector(".pdet");
+    if (!det) { det = document.createElement("div"); det.className = "pdet"; pk.querySelector(".pl").appendChild(det); }
+    det.innerHTML = "";
+    if (d.itin) {
+      d.itin.legs.forEach((l, i) => { const p = document.createElement("p"); p.textContent = (d.itin.legs.length > 1 ? (i ? "Back: " : "Out: ") : "") + legLine(l); det.appendChild(p); });
+      const fl = document.createElement("div"); fl.className = "flg";
+      FLY.flags(d.itin).forEach((f) => { const c = document.createElement("i"); c.className = f.bad ? "bad" : f.warn ? "warn" : ""; c.textContent = f.t; if (f.note) c.title = f.note; fl.appendChild(c); });
+      if (fl.children.length) det.appendChild(fl);
+      const src = document.createElement("p"); src.className = "src";
+      src.textContent = [d.sites ? `Cheapest of ${d.sites} booking sites` : "", d.itin.agent ? `via ${d.itin.agent}` : "", d.itin.refundable ? "refundable" : "non-refundable", "check baggage on the booking page"].filter(Boolean).join(" · ");
+      det.appendChild(src);
+      if (d.alt) { const a = document.createElement("p"); a.className = "alt"; a.textContent = `Faster option: ${hm(d.alt.saves)} shorter for ${cur(d.alt.price - (d.live || d.price))} more (${d.alt.itin.legs.map(legLine).join(" / ")})`; det.appendChild(a); }
+    }
   }
 
   // ---------------- apply to the page ----------------

@@ -358,6 +358,8 @@ function fillVisaForm(t) {
     ["Country of departure", /country of (departure|boarding|embarkation|origin of travel)|coming from|last country|travell?ing from/, (el) => t.fromCountry && (el.tagName === "SELECT" ? pick(el, [t.fromCountry]) : setVal(el, t.fromCountry))],
     ["Boarding city", /port of (embarkation|boarding)|city of (boarding|embarkation|departure)|place of boarding|embark/, (el) => el.tagName === "SELECT" ? pick(el, [t.from.code, t.from.city, t.fromCountry]) : setVal(el, t.from.code ? `${t.from.city} (${t.from.code})` : t.from.city)],
     ["Travel mode", /mode of (travel|transport)|trvl ?mode|travel ?mode|means of transport/, (el) => el.tagName === "SELECT" && pick(el, ["air", "flight", "plane"])],
+    ["Flight number", /flight ?(\/ ?vessel ?)?(no|number|#)|vessel ?(no|name)?|flightno|flight_no|flt ?no|vesselnm|transportation no/, (el) => t.flightIn && el.tagName !== "SELECT" && setVal(el, t.flightIn)],
+    ["Arrival time", /arriv(al)? time|time of arrival|eta\b/, (el) => t.arriveTime && el.tagName !== "SELECT" && setVal(el, t.arriveTime)],
     ["Airline", /airline|carrier|mode of travel name/, (el) => t.airline && el.tagName !== "SELECT" && !/number|no\b/.test(text(el)) && setVal(el, t.airline)],
     ["Purpose", /purpose/, (el) => el.tagName === "SELECT" ? pick(el, ["tourism", "tourist", "holiday", "leisure", "vacation", "visit"]) : setVal(el, "Tourism")],
   ];
