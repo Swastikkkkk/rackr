@@ -397,8 +397,9 @@ const pending = new Map(); // tabId -> {filter, prompt, until}
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (m.type === "pending:set" && sender.tab && !m.filter) { pending.delete(sender.tab.id); reply({ ok: true }); return false; }
   if (m.type === "pending:set" && sender.tab) { pending.set(sender.tab.id, { filter: m.filter, prompt: m.prompt, until: Date.now() + 60000 }); reply({ ok: true }); return false; }
-  if (m.type === "ping") { reply({ v: chrome.runtime.getManifest().version, live: 3 }); return true; }
+  if (m.type === "ping") { selfUpdate(); reply({ v: chrome.runtime.getManifest().version, live: 3 }); return true; }
   if (m.type === "flight:handoff") { flightHandoff(m.prompt).then(() => reply({ ok: true }), (e) => reply({ ok: false, error: String(e.message || e) })); return true; }
+  if (m.type === "push:test") { phonePush("Rackr is connected", "Price drops and trip reminders will show up here.", "https://swastikkkkk.github.io/rackr/").then((ok) => reply({ ok })); return true; }
   if (m.type === "trip:remind") { addReminders(m.reminders).then((n) => reply({ ok: true, n }), (e) => reply({ ok: false, error: String(e.message || e) })); return true; }
   if (m.type === "watch:add") { addWatch(m.watch).then(() => reply({ ok: true }), () => reply({ ok: false })); return true; }
   if (m.type === "watch:list") { chrome.storage.local.get("watches").then((x) => reply(x.watches || [])); return true; }
@@ -503,11 +504,11 @@ async function checkWatches() {
         const ymd = (d) => isoD(d).slice(2).replace(/-/g, "");
         const link = `${w.host}/transport/flights/${w.from.toLowerCase()}/${w.to.toLowerCase()}/${ymd(dep)}/${ret ? ymd(ret) + "/" : ""}?adultsv2=${w.adults || 1}&cabinclass=${w.cabin || "economy"}&rtn=${ret ? 1 : 0}`;
         if (price && price < w.last * 0.97) {
-          chrome.notifications.create(w.id, { type: "basic", iconUrl: "icons/128.png", title: `Price drop: ${w.fromName} → ${w.toName}`, message: `${w.currency} ${price.toLocaleString()} per person on ${dep.toDateString()} (was ${Math.round(w.last).toLocaleString()}). Checked live just now. Tap to book.`, priority: 2 });
+          notify(w.id, { title: `Price drop: ${w.fromName} → ${w.toName}`, message: `${w.currency} ${price.toLocaleString()} per person on ${dep.toDateString()} (was ${Math.round(w.last).toLocaleString()}). Checked live just now. Tap to book.`, priority: 2 }, link);
           w.last = price; w.link = link;
         } else if (!live && !w.fromGeo) {
           // older watch without place ids: say it's a recent fare, not a live one
-          chrome.notifications.create(w.id, { type: "basic", iconUrl: "icons/128.png", title: `Possible drop: ${w.fromName} → ${w.toName}`, message: `Recent fares show ${w.currency} ${Math.round(best).toLocaleString()} around ${dep.toDateString()}. Tap to check the live price.`, priority: 1 });
+          notify(w.id, { title: `Possible drop: ${w.fromName} → ${w.toName}`, message: `Recent fares show ${w.currency} ${Math.round(best).toLocaleString()} around ${dep.toDateString()}. Tap to check the live price.`, priority: 1 }, link);
           w.last = best; w.link = link;
         }
       }
@@ -518,6 +519,21 @@ async function checkWatches() {
     if (end > new Date()) next.push(w);
   }
   await chrome.storage.local.set({ watches: next });
+}
+// phone alerts: every Rackr notification also goes to the user's private ntfy topic (free app, no account)
+async function phonePush(title, message, link) {
+  try {
+    const { ntfyTopic } = await chrome.storage.local.get("ntfyTopic");
+    if (!ntfyTopic) return false;
+    const headers = { Title: title.replace(/[^\x20-\x7E]/g, "-"), Tags: "airplane" };
+    if (link) headers.Click = link;
+    const r = await fetch(`https://ntfy.sh/${encodeURIComponent(ntfyTopic)}`, { method: "POST", headers, body: message });
+    return r.ok;
+  } catch { return false; }
+}
+function notify(id, opt, link) {
+  chrome.notifications.create(id, { type: "basic", iconUrl: "icons/128.png", ...opt });
+  phonePush(opt.title, opt.message, link);
 }
 // visa rules live on the Rackr site so they can change without a new release
 async function refreshRules() {
@@ -546,7 +562,7 @@ chrome.alarms.onAlarm.addListener(async (a) => {
     const id = a.name.slice(10);
     const { reminders = {} } = await chrome.storage.local.get("reminders");
     const r = reminders[id];
-    if (r) chrome.notifications.create("rem:" + id, { type: "basic", iconUrl: "icons/128.png", title: r.title, message: r.msg, priority: 2, requireInteraction: true });
+    if (r) notify("rem:" + id, { title: r.title, message: r.msg, priority: 2, requireInteraction: true }, r.link);
   }
 });
 chrome.notifications.onClicked.addListener(async (id) => {
@@ -591,3 +607,49 @@ async function ensureWatchAlarm() {
 chrome.runtime.onStartup.addListener(ensureWatchAlarm);
 chrome.runtime.onInstalled.addListener(ensureWatchAlarm);
 chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.watches) ensureWatchAlarm(); });
+
+// ---- sync watches and the current trip across devices signed in to the same browser account ----
+const SYNC_KEYS = ["watches", "visaTrip", "ntfyTopic"];
+let syncing = false;
+async function pushSync(changes) {
+  if (syncing) return;
+  const out = {};
+  for (const k of SYNC_KEYS) if (changes[k]) out[k] = changes[k].newValue === undefined ? null : changes[k].newValue;
+  if (!Object.keys(out).length) return;
+  try { if (JSON.stringify(out).length < 7000) await chrome.storage.sync.set(out); } catch {}
+}
+async function pullSync() {
+  try {
+    const remote = await chrome.storage.sync.get(SYNC_KEYS);
+    const local = await chrome.storage.local.get(SYNC_KEYS);
+    const next = {};
+    if (Array.isArray(remote.watches)) {
+      const byId = new Map((local.watches || []).map((w) => [w.id, w]));
+      for (const w of remote.watches) { const l = byId.get(w.id); if (!l || (w.checked || 0) > (l.checked || 0)) byId.set(w.id, w); }
+      const merged = [...byId.values()].slice(-20);
+      if (JSON.stringify(merged) !== JSON.stringify(local.watches || [])) next.watches = merged;
+    }
+    if (remote.visaTrip && (!local.visaTrip || (remote.visaTrip.saved || 0) > (local.visaTrip.saved || 0))) next.visaTrip = remote.visaTrip;
+    if (remote.ntfyTopic && !local.ntfyTopic) next.ntfyTopic = remote.ntfyTopic;
+    if (Object.keys(next).length) { syncing = true; await chrome.storage.local.set(next); syncing = false; }
+  } catch { syncing = false; }
+}
+chrome.storage.onChanged.addListener((ch, area) => { if (area === "local") pushSync(ch); else if (area === "sync") pullSync(); });
+chrome.runtime.onStartup.addListener(pullSync);
+
+// ---- unpacked installs: when the files on disk are newer than the running copy, reload so everything matches ----
+async function selfUpdate() {
+  try {
+    const disk = await (await fetch(chrome.runtime.getURL("manifest.json"), { cache: "no-store" })).json();
+    if (disk.version && disk.version !== chrome.runtime.getManifest().version) chrome.runtime.reload();
+  } catch {}
+}
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === "rackr-self") selfUpdate(); });
+chrome.alarms.get("rackr-self").then((x) => { if (!x) chrome.alarms.create("rackr-self", { periodInMinutes: 15 }); }).catch(() => {});
+selfUpdate();
+
+// ---- first run: a short welcome with setup ----
+chrome.runtime.onInstalled.addListener((d) => {
+  if (d.reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("popup/welcome.html") });
+  pullSync();
+});

@@ -221,6 +221,7 @@
     };
   };
   visaHelper(tab).catch(() => {});
+  if (globalThis.RackrPhone) RackrPhone.setupPhone(document.getElementById("phone")).catch(() => {});
   if (!tab || !/^https?:/.test(tab.url || "")) return offPage();
   try {
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["lib/gsap.min.js", "lib/world-airports.js", "lib/visa.js", "src/engine.js", "src/ask.js", "src/scan.js"] });
