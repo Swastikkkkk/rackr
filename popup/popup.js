@@ -129,7 +129,7 @@
     if (/(^|\.)skyscanner\./.test(host)) s.flights = true;
     const kind = s.flights ? "flights" : /booking|airbnb|agoda|oyo|expedia|hotels|trivago|makemytrip|goibibo|cleartrip/.test(host) ? "stays" : /zomato|swiggy|ubereats|doordash|deliveroo|zepto|blinkit|instamart|bigbasket/.test(host) ? "food" : "shop";
     const EX = {
-      flights: ["india to china, cheapest", "delhi to goa weekend trip", "mumbai to europe in may, 2 adults"],
+      flights: ["india to china and back, 7 nights", "delhi to goa and back, weekend", "mumbai to europe and back in may, 10 nights, 2 adults"],
       stays: ["4.5+ under 5000 a night", "best value stays", "most reviewed, under 8000"],
       food: ["4+ stars under 300", "best value near me", "most reviewed, no pizza"],
       shop: !s.count ? ["linen shirts under 1500, 60% off", "white sneakers, best rated", "jackets 70% off"] : aiOk ? ["60%+ off, best rated", "linen shirts under 1500", "best value under 2000"] : ["Between 60 and 90% off", "Under 1500 with max discount", "4 stars and up, best value"],
@@ -138,12 +138,12 @@
     document.body.dataset.kind = kind;
     if (s.flights) {
       document.body.classList.add("fly");
-      $("q").placeholder = "Where to? e.g. india to china";
+      $("q").placeholder = "Where to? e.g. delhi to bali and back in march";
       renderLists();
       $("site").textContent = `${s.site} · every date, 12 months`;
     }
     $("examples").innerHTML = "";
-    const SUB = { "india to china, cheapest": "every Indian airport, every Chinese city", "delhi to goa weekend trip": "leave Fri or Sat, back in 2 nights", "mumbai to europe in may, 2 adults": "cheapest countries, then cities" };
+    const SUB = { "india to china and back, 7 nights": "every Indian airport, every Chinese city, both ways", "delhi to goa and back, weekend": "leave Fri or Sat, back in 2 nights", "mumbai to europe and back in may, 10 nights, 2 adults": "cheapest countries, then cities, both ways" };
     for (const t of ex) {
       const b = document.createElement("button");
       b.type = "button"; b.textContent = t;

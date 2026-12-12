@@ -596,6 +596,12 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (reg) return Promise.all(reg.map((code) => FLY.place(code, c)));
       return [await FLY.place(q, c)];
     },
+    // one row per date (and return date): the cheapest route wins, so a city with two airports doesn't list a day twice
+    perDate(list) {
+      const m = new Map();
+      for (const d of list) { const k = `${d.date.toDateString()}|${d.ret ? d.ret.toDateString() : ""}`; const o = m.get(k); if (!o || d.price < o.price) m.set(k, o ? { ...d, alts: (o.alts || 0) + 1 } : d); else o.alts = (o.alts || 0) + 1; }
+      return [...m.values()].sort((a, b) => a.price - b.price || (a.off || 0) - (b.off || 0) || a.date - b.date);
+    },
     // several origins/destinations (regions) or exact dates: cheapest per date across every route
     async runMulti(intent, c, froms, tos, progress, given) {
       const pairs = given || froms.flatMap((f) => tos.map((t) => [f, t])).filter(([f, t]) => f.code !== t.code).slice(0, 12);
@@ -621,14 +627,13 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
           if (monthMin.has(mk) && (monthMin.get(mk) == null || d.price < monthMin.get(mk))) monthMin.set(mk, d.price);
         }
       }
-      best.sort((a, b) => a.price - b.price || a.date - b.date);
       const label = (arr, q) => (arr.length > 1 ? q.replace(/\b\w/g, (x) => x.toUpperCase()) : arr[0].name);
-      return { from: { name: label(froms, intent.from), code: froms[0].code }, to: { name: label(tos, intent.to), code: tos[0].code }, months: [...monthMin].map(([m, min]) => ({ m, min })), best, currency: c.currency, intent };
+      return { from: { name: label(froms, intent.from), code: froms[0].code }, to: { name: label(tos, intent.to), code: tos[0].code }, months: [...monthMin].map(([m, min]) => ({ m, min })), best: FLY.perDate(best), currency: c.currency, intent };
     },
     async run(intent, progress) {
       const c = FLY.culture();
       if (!intent.from) { const e = new Error("Which city or airport are you flying from?"); e.needFrom = true; throw e; }
-      if (!intent.to && !intent.explore) throw new Error('Tell me where to, e.g. "cheapest flight from Delhi to Goa this year".');
+      if (!intent.to && !intent.explore) throw new Error('Tell me where to, e.g. "delhi to goa and back in march, 4 nights".');
       progress("Finding airports…", 0.05);
       const fs = await FLY.side(intent.from, c);
       if (fs.kind === "group") throw new Error(`Flying from ${fs.group.name} is too broad. Pick a country or city to fly from.`);
@@ -692,6 +697,9 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       return { from, to, months, best, currency: c.currency, intent };
     },
     // explore: cheapest destinations from one origin or a whole region, using Skyscanner's Everywhere and country views
+    // countries an "anywhere" search lists last: travel warnings for everyone, plus tense neighbours per home market
+    LATER_ALL: ["af", "sy", "ye", "so", "ss", "sd", "ly", "iq", "kp", "ml", "cf", "ht", "mm", "ua", "ps"],
+    LATER: { in: ["pk", "bd"], pk: ["in"], il: ["ir", "lb"], ir: ["il"], am: ["az"], az: ["am"] },
     async explore(intent, progress) {
       const A = globalThis.RackrAsk;
       const c = FLY.culture();
@@ -731,7 +739,10 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (intent.scope === "intl") countries = countries.filter((k) => !k.home);
       if (intent.scope === "domestic") countries = countries.filter((k) => k.home);
       if (intent.visaFree) countries = countries.filter((k) => k.home || k.visa);
-      countries.sort((a, b) => a.price - b.price);
+      // "anywhere" means a trip: leisure-friendly countries first, the rest (conflict zones, tense borders) at the end, still listed
+      const later = new Set([...FLY.LATER_ALL, ...(FLY.LATER[home] || [])]);
+      countries.forEach((k) => { k.later = !!(k.cc && later.has(k.cc)); });
+      countries.sort((a, b) => a.later - b.later || a.price - b.price);
       if (!countries.length) throw new Error(intent.visaFree ? "No visa-free countries showed up in those fares. Try another month or drop visa-free." : "No fares found for that search.");
       // 3) cities for the cheapest few countries, from their cheapest origin
       const dests = [];
@@ -746,7 +757,8 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       }));
       // every other country stays in the list at country level
       for (const k of countries) if (!dests.some((d) => d.country === k.country)) dests.push({ city: k.country, country: k.country, direct: k.direct, price: k.price, origin: k.origin, home: k.home, visa: k.visa, countryOnly: true });
-      dests.sort((a, b) => a.price - b.price);
+      for (const d of dests) d.later = (countries.find((k) => k.country === d.country) || {}).later || false;
+      dests.sort((a, b) => a.later - b.later || a.price - b.price);
       const label = origins.length > 1 ? intent.from.replace(/\b\w/g, (x) => x.toUpperCase()) : origins[0].name;
       return { origin: { name: label, multi: origins.length > 1, count: origins.length }, dests, currency: c.currency, intent, homeName, month: m0 };
     },
@@ -763,8 +775,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
           for (const d of one.best) best.push({ ...d, route: { from: pairs[i][0], to: pairs[i][1] } });
           for (const x of one.months) if (x.min != null && monthMin.has(x.m) && (monthMin.get(x.m) == null || x.min < monthMin.get(x.m))) monthMin.set(x.m, x.min);
         }
-        best.sort((a, b) => a.price - b.price || (a.off || 0) - (b.off || 0) || a.date - b.date);
-        return { from: { ...pairs[0][0] }, to: { ...pairs[0][1] }, months: [...monthMin].map(([m, min]) => ({ m, min })), best, currency: c.currency, intent };
+        return { from: { ...pairs[0][0] }, to: { ...pairs[0][1] }, months: [...monthMin].map(([m, min]) => ({ m, min })), best: FLY.perDate(best), currency: c.currency, intent };
 
     },
     // rank origin -> destination routes by recent fares (explore API, one call per origin per destination country), keep 3
@@ -1056,25 +1067,31 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (!itin) return out;
       const V = globalThis.RackrVisa;
       const hm = (m) => `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
-      for (const l of itin.legs) {
+      // on a return or multi-city trip, say which flight each warning is on
+      const many = itin.legs.length > 1;
+      const tag = (i) => (!many ? "" : itin.legs.length === 2 ? (i ? "Return: " : "Outbound: ") : `Flight ${i + 1}: `);
+      itin.legs.forEach((l, i) => {
+        const p = tag(i);
         for (const st of l.stops) {
-          if (st.mins >= 12 * 60) out.push({ bad: 1, t: `${hm(st.mins)} layover in ${st.city}` });
-          else if (st.mins >= 6 * 60) out.push({ warn: 1, t: `Long layover: ${hm(st.mins)} in ${st.city}` });
-          else if (st.mins < 75 && st.cc !== "IN") out.push({ warn: 1, t: `Tight connection: ${st.mins}m in ${st.city}` });
-          if (st.night && st.mins >= 3 * 60) out.push({ warn: 1, t: `Overnight layover in ${st.city}` });
-          if (st.changeAirport) out.push({ bad: 1, t: `Change airports in ${st.city}` });
+          if (st.mins >= 12 * 60) out.push({ bad: 1, t: `${p}${hm(st.mins)} layover in ${st.city}` });
+          else if (st.mins >= 6 * 60) out.push({ warn: 1, t: `${p}long layover, ${hm(st.mins)} in ${st.city}` });
+          else if (st.mins < 75 && st.cc !== "IN") out.push({ warn: 1, t: `${p}tight connection, ${st.mins}m in ${st.city}` });
+          if (st.night && st.mins >= 3 * 60) out.push({ warn: 1, t: `${p}overnight layover in ${st.city}` });
+          if (st.changeAirport) out.push({ bad: 1, t: `${p}change airports in ${st.city}` });
           if (V) {
             const tv = V.transit({ cc: st.cc, mins: st.mins, changeAirport: st.changeAirport, selfTransfer: itin.selfTransfer || itin.mashUp, destCc: l.toCc, destSchengen: V.SCHENGEN.includes(l.toCc) });
             if (tv && tv.need) out.push({ bad: 1, visa: 1, t: tv.label, note: tv.note, link: tv.link });
           }
         }
-        if (l.days > 0) out.push({ info: 1, t: `Lands ${l.days === 1 ? "next day" : `+${l.days} days`}` });
-      }
+        if (l.days > 0) out.push({ info: 1, t: `${p}${p ? "lands" : "Lands"} ${l.days === 1 ? "next day" : `+${l.days} days`}` });
+      });
+      // capitalise after the leg tag, drop exact repeats
+      for (const f of out) f.t = f.t.replace(/^(Outbound: |Return: |Flight \d+: )?(\w)/, (_, a, b) => (a || "") + b.toUpperCase());
       const nStops = Math.max(0, ...itin.legs.map((l) => l.stops.length));
       if (nStops >= 3) out.push({ warn: 1, t: `${nStops} stops` });
       if (itin.mashUp && !itin.selfTransfer) out.push({ bad: 1, t: "Combined tickets from different airlines: you may need to re-check bags" });
       if (itin.selfTransfer) out.push({ bad: 1, t: itin.protectedSelf ? "Separate tickets (protected): collect and re-check bags" : "Separate tickets: collect bags and check in again, no protection if you miss it" });
-      return out;
+      return out.filter((f, i) => out.findIndex((g) => g.t === f.t) === i);
     },
     // same trip on Google Flights / MakeMyTrip, to compare
     compare(r, d) {
@@ -1238,7 +1255,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     rec.onstart = () => { mic.classList.add("on"); progress("Listening… speak now", 0.5); input.value = ""; input.placeholder = "Listening…"; };
     rec.onresult = (e) => { let txt = ""; for (const r of e.results) txt += r[0].transcript; input.value = txt; if (e.results[e.results.length - 1].isFinal) final = txt; };
     rec.onerror = (e) => { progress(e.error === "not-allowed" ? "Microphone blocked. Allow mic for this site (address bar icon) and try again." : `Voice error: ${e.error}`, 1); };
-    rec.onend = () => { mic.classList.remove("on"); input.placeholder = "Ask, e.g. cheapest flight Delhi to Goa this year"; rec = null; if (final || input.value) ask(final || input.value); };
+    rec.onend = () => { mic.classList.remove("on"); input.placeholder = "Ask, e.g. delhi to goa and back in march, 4 nights"; rec = null; if (final || input.value) ask(final || input.value); };
     try { rec.start(); } catch { rec = null; }
   }
 
@@ -1675,8 +1692,9 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         a.dataset.k = r.best.indexOf(d);
         a.innerHTML = `<span class="n"></span><div><b></b><span></span></div><div class="p"><em></em></div>`;
         a.querySelector(".n").textContent = i + 1;
-        a.querySelector("b").textContent = d.ret ? `${f2(d.date)} → ${f2(d.ret)}` : f2(d.date);
         const nights = d.ret ? Math.round((d.ret - d.date) / 86400000) : 0;
+        // nights stay in the title: the line under it is replaced by the live itinerary
+        a.querySelector("b").textContent = d.ret ? `${f2(d.date)} → ${f2(d.ret)} · ${nights} night${nights === 1 ? "" : "s"}` : f2(d.date);
         a.querySelector(":scope > div > span").textContent = [d.route && nRoutes > 1 ? `${d.route.from.name} → ${d.route.to.name}` : "", airlineName(d.airline), d.direct ? "Direct" : "1+ stops", nights ? `${nights} nights` : ""].filter(Boolean).join(" · ");
         const p = a.querySelector(".p");
         p.prepend(cur(val(d)));
@@ -2111,7 +2129,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     const doc = new DOMParser().parseFromString(`<body>
     <aside class="sheet" hidden role="dialog" aria-label="Rackr results">
       <header><div><h1>Rackr</h1><p class="sub"></p></div><div class="nav"><button class="icon back" aria-label="Back" title="Back" disabled>${LEFT}</button><button class="icon fwd" aria-label="Forward" title="Forward" disabled>${RIGHT}</button><button class="icon close" aria-label="Close">${X}</button></div></header>
-      <form class="ask"><button type="button" class="mic" aria-label="Speak">${MIC}</button><input name="q" autocomplete="off" placeholder="Ask, e.g. cheapest flight Delhi to Goa this year"><button class="go" aria-label="Search">${ARROW}</button></form>
+      <form class="ask"><button type="button" class="mic" aria-label="Speak">${MIC}</button><input name="q" autocomplete="off" placeholder="Ask, e.g. delhi to goa and back in march, 4 nights"><button class="go" aria-label="Search">${ARROW}</button></form>
       <div class="status"><span class="txt"></span><i class="bar"><em></em></i><button class="stop" hidden>Stop</button></div>
       <div class="agent"></div>
       <div class="grid"></div>

@@ -3,6 +3,8 @@ const now=new Date("2026-12-11T12:00:00");
 const T=[
 ["north india all airports o china","north india","china"],
 ["india to china","india","china"],
+["delhi to goa and back, weekend","delhi","goa",{rt:true,stay:2}],
+["mumbai to europe and back in may, 10 nights, 2 adults","mumbai","europe",{rt:true,stay:10,m:"2027-05"}],
 ["cheapest flight from delhi to goa in january","delhi","goa",{m:"2027-01"}],
 ["goa from delhi","delhi","goa"],
 ["to china from india","india","china"],

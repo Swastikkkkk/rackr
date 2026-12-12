@@ -81,8 +81,8 @@
     if (/\b(?:couple|me and my (?:wife|husband|partner|gf|bf|girlfriend|boyfriend)|with my (?:wife|husband|partner|gf|bf|girlfriend|boyfriend))\b/.test(t) && !ad) { out.adults = 2; out.paxGiven = true; }
     out.cabin = /\bpremium economy\b/.test(t) ? "premiumeconomy" : /\bbusiness\b/.test(t) ? "business" : /\bfirst class\b/.test(t) ? "first" : "economy";
     out.cabinGiven = out.cabin !== "economy" || /\beconomy\b/.test(t);
-    // "weekend trip": leave Fri/Sat, back Sun/Mon
-    if (/\bweekend (?:trip|getaway|break|plan)s?\b|\bweekend pe\b/.test(t)) { out.roundTrip = true; out.weekends = true; if (!out.stayGiven) { out.stay = 2; out.stayGiven = true; } }
+    // "weekend trip", or a return trip that just says "weekend"
+    if (/\bweekend (?:trip|getaway|break|plan)s?\b|\bweekend pe\b/.test(t) || (out.roundTrip && /\bweekend\b/.test(t))) { out.roundTrip = true; out.weekends = true; if (!out.stayGiven) { out.stay = 2; out.stayGiven = true; } }
     const top = t.match(/\btop (\d{1,2})\b/);
     if (top) out.top = +top[1];
     return out;
