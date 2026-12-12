@@ -35,7 +35,8 @@ async function sendEmail(to: string, subject: string, text: string, link?: strin
     }
     if (c.gas_url) {
       const r = await fetch(c.gas_url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: c.gas_key, to, subject, html, text }), redirect: "follow" });
-      return r.ok ? "sent" : `gas ${r.status}`;
+      const j = await r.json().catch(() => null);
+      return j?.ok ? "sent" : `gas ${j?.error || r.status}`;
     }
   } catch { return "error"; }
   return "not configured";
