@@ -563,6 +563,8 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const homeCc = fs.kind === "country" ? fs.ctry.cc : froms.some((o) => (A.GEO || {})[o.code]) ? "in" : ((W && W.list.find((a) => a.code === froms[0].code)) || {}).cc;
       const home = homeCc && (Object.values({ india: A.countryOf("india") }).find((x) => x && x.cc === homeCc.toLowerCase()) || { name: (W && W.countries[homeCc.toUpperCase()]) || homeCc.toUpperCase(), cc: homeCc.toLowerCase(), airports: [] });
       if (intent.scope === "domestic" && home) return { kind: "country", ctry: { ...home } };
+      // "india to anywhere": from a whole country, anywhere means abroad (say "within india" for trips at home)
+      if (intent.scope === "both" && fs.kind === "country" && home) intent.scope = "intl";
       const abroad = intent.scope === "intl" || !!intent.visaFree;
       return { kind: "group", group: { name: abroad && home ? `Anywhere outside ${home.name}` : "Anywhere", any: true, exclude: abroad && home ? [home.cc] : [], visa: !!intent.visaFree, top: 6 } };
     },
@@ -700,6 +702,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     // countries an "anywhere" search lists last: travel warnings for everyone, plus tense neighbours per home market
     LATER_ALL: ["af", "sy", "ye", "so", "ss", "sd", "ly", "iq", "kp", "ml", "cf", "ht", "mm", "ua", "ps"],
     LATER: { in: ["pk", "bd"], pk: ["in"], il: ["ir", "lb"], ir: ["il"], am: ["az"], az: ["am"] },
+    laterSet(c) { const h = String((c && c.market) || "").toLowerCase(); return new Set([...FLY.LATER_ALL, ...(FLY.LATER[h] || [])]); },
     async explore(intent, progress) {
       const A = globalThis.RackrAsk;
       const c = FLY.culture();
@@ -745,7 +748,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (intent.scope === "domestic") countries = countries.filter((k) => k.home);
       if (intent.visaFree) countries = countries.filter((k) => k.home || k.visa);
       // "anywhere" means a trip: leisure-friendly countries first, the rest (conflict zones, tense borders) at the end, still listed
-      const later = new Set([...FLY.LATER_ALL, ...(FLY.LATER[home] || [])]);
+      const later = FLY.laterSet(c);
       countries.forEach((k) => { k.later = !!(k.cc && later.has(k.cc)); });
       countries.sort((a, b) => a.later - b.later || a.price - b.price);
       if (!countries.length) throw new Error(intent.visaFree ? "No visa-free countries showed up in those fares. Try another month or drop visa-free." : "No fares found for that search.");
@@ -852,7 +855,9 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
           }
         }, `Checking ${g.name} from airport`);
         // the 5 cheapest countries, each explored from its 4 cheapest origins
-        targets = [...byNation.values()].map((e) => ({ ...e, min: Math.min(...e.best.map((b) => b[0])), origins: e.best.sort((a, b) => a[0] - b[0]).slice(0, 4).map((b) => b[1]) })).sort((a, b) => a.min - b.min).slice(0, g.top || 5);
+        // conflict zones and tense neighbours go last, so the cities explored first are places people holiday in
+        const later = FLY.laterSet(c);
+        targets = [...byNation.entries()].map(([code, e]) => ({ ...e, later: g.any && later.has(String(code).toLowerCase()), min: Math.min(...e.best.map((b) => b[0])), origins: e.best.sort((a, b) => a[0] - b[0]).slice(0, 4).map((b) => b[1]) })).sort((a, b) => a.later - b.later || a.min - b.min).slice(0, g.top || 5);
         if (!targets.length) throw new Error(`No fares to ${g.name} from ${froms.length > 1 ? "those airports" : froms[0].name} right now. Try another month.`);
       }
       const found = [];
@@ -861,7 +866,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         const og = await FLY.geo(o, c); if (!og) return;
         for (const x of await FLY.radar(c, og, t.geo, dates, intent).catch(human)) if (price(x) && x.code && !x.nation) { found.push({ origin: o, city: x.city, code: x.code, price: price(x), country: t.name }); if (!S.bestSoFar || price(x) < S.bestSoFar.p) S.bestSoFar = { p: price(x), t: `${o.name} → ${x.city} ${Number(price(x)).toLocaleString(undefined, { style: "currency", currency: c.currency, maximumFractionDigits: 0 })}` }; }
       }, ts.kind === "group" ? "Exploring cities, route" : "Checked airport");
-      found.sort((a, b) => a.price - b.price);
+      found.sort((a, b) => (a.later || 0) - (b.later || 0) || a.price - b.price);
       const cities = [];
       for (const f of found) if (!cities.some((x) => x.code === f.code)) cities.push({ city: f.city, code: f.code, price: f.price, country: ts.kind === "group" ? f.country : null, rt: !!intent.roundTrip, origin: { code: f.origin.code, name: f.origin.name } });
       const pairs = [];
