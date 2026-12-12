@@ -404,7 +404,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (m.type === "notify:status") { notifyApi({ action: "status" }).then(reply); return true; }
   if (m.type === "push:test") { phonePush("Rackr is connected", "Price drops and trip reminders will show up here.", "https://swastikkkkk.github.io/rackr/").then((ok) => reply({ ok })); return true; }
   if (m.type === "trip:remind") { addReminders(m.reminders, m.trip).then((n) => reply({ ok: true, n }), (e) => reply({ ok: false, error: String(e.message || e) })); return true; }
-  if (m.type === "watch:add") { addWatch(m.watch).then(() => reply({ ok: true }), () => reply({ ok: false })); return true; }
+  if (m.type === "watch:add") { addWatch(m.watch).then((tok) => reply({ ok: true, server: !!tok }), () => reply({ ok: false })); return true; }
   if (m.type === "watch:list") { chrome.storage.local.get("watches").then((x) => reply(x.watches || [])); return true; }
   if (m.type === "watch:remove") { chrome.storage.local.get("watches").then(async (x) => { await chrome.storage.local.set({ watches: (x.watches || []).filter((w) => w.id !== m.id) }); reply({ ok: true }); }); return true; }
   if (m.type === "ai:parse") { aiParse(m.prompt).then(reply, () => reply(null)); return true; }
@@ -462,6 +462,7 @@ async function addWatch(w) {
   w.subToken = await serverSub({ from_code: w.from, from_name: w.fromName, to_code: w.to, to_name: w.toName, from_geo: w.fromGeo, to_geo: w.toGeo, month: w.month, rt: w.rt, stay: w.stay, adults: w.adults, cabin: w.cabin, price: w.price, currency: w.currency, market: w.market, locale: w.locale }).catch(() => null);
   await chrome.storage.local.set({ watches: [...watches.filter((x) => x.id !== w.id), { ...w, last: w.price, checked: Date.now() }].slice(-20) });
   await chrome.alarms.create("rackr-watch", { periodInMinutes: 360, delayInMinutes: 360 });
+  return w.subToken || null;
 }
 async function cheapestIn(w, from, to) {
   const r = await fetch(`${w.host}/g/monthviewservice/${w.market}/${w.currency}/${w.locale}/calendar/${from}/${to}/${w.month}/?profile=minimalmonthviewgridv2`, { credentials: "include", headers: { accept: "application/json" } });

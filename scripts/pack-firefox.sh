@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 rm -rf /tmp/rackr-ff && mkdir -p /tmp/rackr-ff
-cp -r manifest.json icons lib popup src /tmp/rackr-ff/
+cp -r manifest.json icons fonts lib popup src /tmp/rackr-ff/
 rm -f /tmp/rackr-ff/src/config.js /tmp/rackr-ff/src/config.local.js
 node -e '
 const fs=require("fs"),p="/tmp/rackr-ff/manifest.json",m=JSON.parse(fs.readFileSync(p));
