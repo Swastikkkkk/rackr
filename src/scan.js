@@ -581,29 +581,24 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (ts.kind === "country" || ts.kind === "group") {
         const { pairs, cities, label } = await FLY.scout(intent, c, froms, ts, progress);
         let r;
-        if (intent.roundTrip) {
-          // round trip: cheapest route gets every month, routes 2-3 only its 4 cheapest months; merge all routes into one list
-          const best = [], monthMin = new Map(intent.months.map((m) => [m, null]));
-          for (let i = 0; i < pairs.length && !S.stop && !intent.blocked; i++) {
-            let ms = intent.months;
-            if (i > 0 && ms.length > 4) ms = [...monthMin].filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]).slice(0, 4).map(([m]) => m).sort();
-            if (!ms.length) ms = intent.months.slice(0, 4);
-            if (best.length) intent.partialOk = true;
-            const one = await FLY.runReturn({ ...intent, months: ms }, c, pairs[i][0], pairs[i][1], progress).catch((e) => { if (best.length && /human/.test(e.message)) { intent.blocked = e.verify; return null; } throw e; });
-            if (!one) break;
-            for (const d of one.best) best.push({ ...d, route: { from: pairs[i][0], to: pairs[i][1] } });
-            for (const x of one.months) if (x.min != null && monthMin.has(x.m) && (monthMin.get(x.m) == null || x.min < monthMin.get(x.m))) monthMin.set(x.m, x.min);
-          }
-          best.sort((a, b) => a.price - b.price || a.date - b.date);
-          r = { from: { ...froms[0] }, to: { ...pairs[0][1] }, months: [...monthMin].map(([m, min]) => ({ m, min })), best, currency: c.currency, intent };
-        } else r = await FLY.runMulti(intent, c, froms, pairs.map((p) => p[1]), progress, pairs);
+        if (intent.roundTrip) r = await FLY.rtMerge(intent, c, pairs, froms, progress);
+        else r = await FLY.runMulti(intent, c, froms, pairs.map((p) => p[1]), progress, pairs);
         r.cities = cities;
         r.from.name = froms.length > 1 ? (fs.kind === "country" ? fs.ctry.name : intent.from.replace(/\b\w/g, (x) => x.toUpperCase())) : froms[0].name;
         r.to.name = label; r.to.country = { name: label };
         return r;
       }
       const tos = ts.list;
-      if (!intent.roundTrip && (froms.length > 1 || tos.length > 1 || intent.dates)) return FLY.runMulti(intent, c, froms, tos, progress);
+      if (froms.length * tos.length > 1) {
+        // several origins or destinations (a region, NCR, Goa's two airports): find the cheapest routes first instead of
+        // checking whichever airports happen to come first in the list
+        const pairs = await FLY.rankPairs(intent, c, froms, tos, progress);
+        const r = intent.roundTrip ? await FLY.rtMerge(intent, c, pairs, froms, progress) : await FLY.runMulti(intent, c, froms, tos, progress, pairs);
+        if (froms.length > 1) r.from.name = fs.kind === "country" ? fs.ctry.name : intent.from.replace(/\b\w/g, (x) => x.toUpperCase());
+        if (tos.length > 1) r.to.name = intent.to.replace(/\b\w/g, (x) => x.toUpperCase());
+        return r;
+      }
+      if (!intent.roundTrip && intent.dates) return FLY.runMulti(intent, c, froms, tos, progress);
       const from = froms[0], to = tos[0];
       if (intent.roundTrip) return FLY.runReturn(intent, c, from, to, progress);
       const days = [], months = [];
@@ -697,6 +692,57 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       dests.sort((a, b) => a.price - b.price);
       const label = origins.length > 1 ? intent.from.replace(/\b\w/g, (x) => x.toUpperCase()) : origins[0].name;
       return { origin: { name: label, multi: origins.length > 1, count: origins.length }, dests, currency: c.currency, intent, homeName, month: m0 };
+    },
+    // round trip over several routes: cheapest route gets every month, the others only its 4 cheapest months; one merged list
+    async rtMerge(intent, c, pairs, froms, progress) {
+          const best = [], monthMin = new Map(intent.months.map((m) => [m, null]));
+        for (let i = 0; i < pairs.length && !S.stop && !intent.blocked; i++) {
+          let ms = intent.months;
+          if (i > 0 && ms.length > 4) ms = [...monthMin].filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]).slice(0, 4).map(([m]) => m).sort();
+          if (!ms.length) ms = intent.months.slice(0, 4);
+          if (best.length) intent.partialOk = true;
+          const one = await FLY.runReturn({ ...intent, months: ms }, c, pairs[i][0], pairs[i][1], progress).catch((e) => { if (best.length && /human/.test(e.message)) { intent.blocked = e.verify; return null; } throw e; });
+          if (!one) break;
+          for (const d of one.best) best.push({ ...d, route: { from: pairs[i][0], to: pairs[i][1] } });
+          for (const x of one.months) if (x.min != null && monthMin.has(x.m) && (monthMin.get(x.m) == null || x.min < monthMin.get(x.m))) monthMin.set(x.m, x.min);
+        }
+        best.sort((a, b) => a.price - b.price || a.date - b.date);
+        return { from: { ...pairs[0][0] }, to: { ...pairs[0][1] }, months: [...monthMin].map(([m, min]) => ({ m, min })), best, currency: c.currency, intent };
+
+    },
+    // rank origin -> destination routes by recent fares (explore API, one call per origin per destination country), keep 3
+    async rankPairs(intent, c, froms, tos, progress) {
+      const all = froms.flatMap((f) => tos.map((t) => [f, t])).filter(([f, t]) => f.code !== t.code);
+      if (all.length <= 3) return all;
+      const dest = [];
+      for (const t of tos.slice(0, 8)) {
+        const list = await FLY.get(`/g/autosuggest-search/api/v1/search-flight/${c.market}/${c.locale}/${encodeURIComponent(t.code)}`).catch(() => []);
+        const h = (list || []).find((x) => x.PlaceId === t.code) || (list || [])[0];
+        if (h) dest.push({ t, city: h.CityId || h.PlaceId, cc: String(h.CountryId).toLowerCase(), cname: h.CountryName });
+      }
+      const geos = {};
+      for (const d of dest) if (!(d.cc in geos)) geos[d.cc] = await FLY.countryGeo(c, { name: d.cname, cc: d.cc });
+      const m0 = intent.monthSet && intent.months.length === 1 ? intent.months[0].split("-").map(Number) : null;
+      const dates = m0 ? { "@type": "month", year: String(m0[0]), month: String(m0[1]).padStart(2, "0") } : { "@type": "anytime" };
+      const found = [];
+      let done = 0;
+      const jobs = froms.flatMap((o) => Object.keys(geos).filter((k) => geos[k]).map((k) => [o, k]));
+      for (let i = 0; i < jobs.length && !S.stop; i += 6) {
+        await Promise.all(jobs.slice(i, i + 6).map(async ([o, cc]) => {
+          const og = await FLY.geo(o, c);
+          const res = og ? await FLY.radar(c, og, geos[cc], dates, intent).catch((e) => { if (/human/.test(e.message)) throw e; return []; }) : [];
+          for (const x of res) for (const d of dest) if (d.cc === cc && (x.code === d.city || x.code === d.t.code) && o.code !== d.t.code) {
+            const p = intent.directOnly ? x.direct : x.cheapest;
+            if (p) found.push({ o, t: d.t, p });
+          }
+          progress(`Ranking routes: ${++done} of ${jobs.length}…`, 0.05 + (done / jobs.length) * 0.35);
+        }));
+        await new Promise((r) => setTimeout(r, 120 + Math.random() * 120));
+      }
+      found.sort((a, b) => a.p - b.p);
+      const pairs = [];
+      for (const f of found) { if (pairs.length >= 3) break; if (!pairs.some(([o, t]) => o.code === f.o.code && t.code === f.t.code)) pairs.push([f.o, f.t]); }
+      return pairs.length ? pairs : all.slice(0, 3);
     },
     // which airport -> city routes are cheapest, from every origin airport (small ones too).
     // country: one explore call per origin. group (Europe, Gulf...): "everywhere" per origin -> best countries -> their cities.
