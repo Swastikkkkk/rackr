@@ -1565,8 +1565,8 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     const rt = d.route || { from: r.from, to: r.to };
     const V = globalThis.RackrVisa;
     const iso = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
-    const toCc = V.airportCc(rt.to.code) || V.ccOf(r.to.country && r.to.country.name) || V.ccOf(r.to.name);
-    const fromCc = V.airportCc(rt.from.code) || "IN";
+    const toCc = V.airportCc(rt.to.code, rt.to.name) || V.ccOf(r.to.country && r.to.country.name) || V.ccOf(r.to.name);
+    const fromCc = V.airportCc(rt.from.code, rt.from.name) || "IN";
     const W = globalThis.RackrWorld || { countries: {} };
     const nights = d.ret ? Math.round((d.ret - d.date) / 86400000) : null;
     return {
