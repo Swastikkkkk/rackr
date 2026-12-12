@@ -98,6 +98,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
 .empty{grid-column:1/-1;text-align:center;color:#86868b;font-size:14px;padding:36px 0}
 .card:focus-visible,button:focus-visible{outline:2px solid #0a84ff;outline-offset:2px}
 .srch{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:-6px}.srch span{padding:4px 10px;border-radius:999px;background:#ececf0;font-size:12px;font-weight:600;color:#1d1d1f}.srch span.dflt{background:transparent;border:1px dashed #d1d1d6;color:#86868b;font-weight:500}.srch .edit{margin-left:auto;font-size:12.5px;font-weight:600;color:#0a66d8;padding:4px 2px}.srch .edit:hover{text-decoration:underline}
+.sk{border-radius:16px;background:linear-gradient(90deg,#ececf0 25%,#f5f5f7 50%,#ececf0 75%);background-size:200% 100%;animation:shim 1.3s linear infinite}.sk1{height:34px;width:70%;border-radius:999px}.sk2{height:128px}.sk3{height:58px}@keyframes shim{to{background-position:-200% 0}}
 .fl .sec{color:#1d1d1f;font-size:13px;margin:6px 2px -6px}
 .pickc{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px 14px;padding:16px 18px 14px;border-radius:18px;background:#1d1d1f;color:#fff;text-decoration:none;transition:transform .15s}.pickc:hover{transform:translateY(-1px)}
 .pickc .pl{min-width:0}.pickc b{font-size:17px;letter-spacing:-.01em}.pickc .pl span{display:block;margin-top:2px}
@@ -992,6 +993,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         // a clear request runs straight away (the results show what was searched, with Edit); only unclear ones get the form first
         const clear = intent.from && (intent.to ? !intent.explore || intent.saidAnywhere : intent.saidAnywhere) && !(intent.fixes || []).length && !(intent.aiFilled || []).some((k) => k === "from" || k === "to");
         if (!(opts && opts.confirmed) && !clear) { renderPlan(prompt, intent); progress("Check the search, then press Search", 1); return; }
+        showLoading(intent);
         const r = await FLY.run(intent, progress);
         r.prompt = prompt;
         renderFlights(r);
@@ -1099,23 +1101,26 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     let bestLive = null, checked = 0, blocked = false;
     try {
       const rows = [...list.querySelectorAll(".row")];
-      for (let i = 0; i < rows.length && i < 6 && !S.stop; i++) {
-        const d = r.best[rows[i].dataset.k];
-        if (!d) continue;
-        if (d.live) { if (bestLive == null || d.live < bestLive) bestLive = d.live; continue; }
-        if (d.liveTried) continue;
-        // keep checking while a recent fare could still beat the best live one
-        if (i >= 3 && bestLive != null && d.price >= bestLive) break;
-        d.checking = true; d.liveTried = true; rowStatus(rows[i], d, cur); if (i === 0) refresh();
+      const one = async (row) => {
+        const d = r.best[row.dataset.k];
+        d.checking = true; d.liveTried = true; rowStatus(row, d, cur); refresh();
         let res = await FLY.live(r, d).catch(() => ({ price: null }));
         if (!res.price && !res.blocked && !res.none) res = await livePrice(FLY.link(r, d));
         d.checking = false;
-        if (res.blocked) { d.liveTried = false; blocked = true; rowStatus(rows[i], d, cur); break; }
-        checked++;
-        if (res.none) d.noSeats = true;
-        else if (res.price) { d.live = res.price; if (bestLive == null || res.price < bestLive) bestLive = res.price; }
-        if (rows[i].isConnected) rowStatus(rows[i], d, cur);
+        if (res.blocked) { d.liveTried = false; blocked = true; }
+        else { checked++; if (res.none) d.noSeats = true; else if (res.price) { d.live = res.price; if (bestLive == null || res.price < bestLive) bestLive = res.price; } }
+        if (row.isConnected) rowStatus(row, d, cur);
         refresh();
+      };
+      for (const row of rows.slice(0, 6)) { const d = r.best[row.dataset.k]; if (d && d.live && (bestLive == null || d.live < bestLive)) bestLive = d.live; }
+      // the top 3 at once (round trips take a while each), then more only while a recent fare could still beat the best live one
+      const first = rows.slice(0, 3).filter((row) => { const d = r.best[row.dataset.k]; return d && !d.live && !d.liveTried; });
+      await Promise.all(first.map(one));
+      for (let i = 3; i < rows.length && i < 6 && !S.stop && !blocked; i++) {
+        const d = r.best[rows[i].dataset.k];
+        if (!d || d.live || d.liveTried) continue;
+        if (bestLive != null && d.price >= bestLive) break;
+        await one(rows[i]);
       }
     } finally { r._verifying = false; }
     if (blocked) progress("Skyscanner asked to check you're human, so live checks paused. Tap any date to see its live fare.", 1);
@@ -1443,7 +1448,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     const sec2 = document.createElement("div"); sec2.className = "sec";
     sec2.innerHTML = "<span></span><small></small>";
     const nRoutes = new Set(r.best.map((d) => d.route ? d.route.from.code + d.route.to.code : "")).size;
-    sec2.firstChild.textContent = nRoutes > 1 ? "Cheapest dates, all routes" : "Cheapest dates";
+    sec2.firstChild.textContent = nRoutes > 1 ? `Cheapest dates across ${nRoutes} routes` : "Cheapest dates";
     sec2.lastChild.textContent = "tap a date to book";
     wrap.appendChild(sec2);
     let bars = null;
@@ -1532,6 +1537,16 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     rememberLater("flights", r);
   }
 
+  // while searching: clear the old answer so it can't be mistaken for the new one
+  function showLoading(it) {
+    const t = (v) => String(v || "").replace(/\b\w/g, (x) => x.toUpperCase());
+    $(".sub").textContent = "Searching…";
+    const g = $(".grid"); g.innerHTML = "";
+    const w = document.createElement("div"); w.className = "fl loading";
+    w.innerHTML = '<div class="route"></div><div class="sk sk1"></div><div class="sk sk2"></div><div class="sk sk3"></div><div class="sk sk3"></div><p class="hint">Checking every date and airport. Results show here as soon as they are ready.</p>';
+    w.firstChild.textContent = `${t(it.from)} → ${it.to && !it.explore ? t(it.to) : "Anywhere"}`;
+    g.appendChild(w);
+  }
   // one line: what was searched. Things the user didn't say are lighter, so nothing is a hidden assumption; Edit opens the form
   function searchedBar(r) {
     const it = r.intent || {};
