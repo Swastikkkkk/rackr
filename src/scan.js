@@ -1557,7 +1557,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
   function rowStatus(a, d, cur) {
     const em = a.querySelector(".p em");
     em.className = "";
-    if (d.live) { em.textContent = d.live === d.price ? "Live" : d.live < d.price ? `Live, down from ${cur(d.price)}` : `Live, was ${cur(d.price)}`; em.className = "top"; }
+    if (d.live) { em.textContent = Math.abs(d.live - d.price) <= Math.max(50, d.price * 0.01) ? "Live price" : d.live < d.price ? `Live, down from ${cur(d.price)}` : `Live, was ${cur(d.price)}`; em.className = "top"; }
     else if (d.checking) em.textContent = "Checking live…";
     else if (d.noSeats) em.textContent = "Sold out now";
     else em.textContent = `Seen ${ago(d.seen).replace(/^seen /, "") || "recently"}`;
