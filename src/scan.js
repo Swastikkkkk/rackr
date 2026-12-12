@@ -147,7 +147,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     try { walk(document, 0); } catch {}
     return out;
   }
-  const NOT_PRICE = /emi|\/\s?mo\b|month|per\s|\/\s?(kg|g|ml|l|unit|pc)\b|cashback|coupon|shipping|delivery|free over|orders? above|cart|subtotal|total|offer price|best price|with code|use code|bank offer|effective price/i;
+  const NOT_PRICE = /emi|\/\s?mo\b|month|per\s|\/\s?(kg|g|ml|l|unit|pc)\b|cashback|coupon|shipping|delivery|free over|orders? above|cart|subtotal|total|offer price|best price|with code|use code|bank offer|effective price|\bBBS\b|\b(?:deal|member|club|app|extra|coupon|final|nett?|special|lowest) price\b|after coupon|with coupon|get it for/i;
   const visible = (el) => el.getClientRects().length > 0;
   let ownOnly = new WeakSet();
   const priceText = (el) => (ownOnly.has(el) ? [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join(" ") : el.textContent);
@@ -317,7 +317,15 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (original && original <= price) original = null;
       const text = card.innerText || card.textContent;
       if (original && original > price * 20) original = null; // parse glitch, not a 95% sale
-      const discount = E.discountOf(price, original, E.explicitDiscount(text));
+      // the card's own "(69% off)" label wins: pick the shown price that matches it, not a coupon-only one
+      const explicit = E.explicitDiscount(text);
+      let price2 = price;
+      if (explicit && original) {
+        const target = original * (1 - explicit / 100);
+        const near = live.concat(price).reduce((a, b) => (Math.abs(b - target) < Math.abs(a - target) ? b : a), price);
+        if (Math.abs(near - target) / target < 0.06) price2 = near;
+      }
+      const discount = E.discountOf(price2, original, explicit);
       const { src, alt } = imgOf(card);
       const link = card.closest("a[href]") || card.querySelector("a[href]");
       const url = link ? link.href : "";
@@ -327,7 +335,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       seen.add(key);
       S.currency = S.currency || currency;
       const { rating, reviews } = ratingOf(card, text);
-      products.push({ id: key, title, url, img: src, price, original, discount, currency, rating, reviews, el: card, desc: text.slice(0, 300) });
+      products.push({ id: key, title, url, img: src, price: price2, original, discount, currency, rating, reviews, el: card, desc: text.slice(0, 300) });
     }
     return products;
   }
