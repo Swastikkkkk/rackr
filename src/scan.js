@@ -870,6 +870,43 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const kids = [...Array(it.children || 0).fill(8), ...Array(it.infants || 0).fill(1)];
       return `${location.origin}/transport/flights/${fc}/${tc}/${ymd(d.date)}/${rt}?adultsv2=${it.adults || 1}${kids.length ? `&childrenv2=${kids.join("|")}` : ""}&cabinclass=${it.cabin || "economy"}&rtn=${d.ret ? 1 : 0}${it.directOnly ? "&preferdirects=true" : ""}`;
     },
+    // live fare for one exact date: the same search Skyscanner's results page runs, so the number matches its "Cheapest" tab.
+    // Returns the per-person price (Skyscanner gives the booking total for all travellers).
+    async live(r, d) {
+      const c = FLY.culture(), it = r.intent || {}, rt = d.route || { from: r.from, to: r.to };
+      const [og, dg] = await Promise.all([FLY.geo(rt.from, c), FLY.geo(rt.to, c)]);
+      if (!og || !dg) return { price: null };
+      const day = (x) => ({ "@type": "date", year: String(x.getFullYear()), month: String(x.getMonth() + 1).padStart(2, "0"), day: String(x.getDate()).padStart(2, "0") });
+      const legs = [{ legOrigin: { "@type": "entity", entityId: og }, legDestination: { "@type": "entity", entityId: dg }, dates: day(d.date) }];
+      if (d.ret) legs.push({ legOrigin: { "@type": "entity", entityId: dg }, legDestination: { "@type": "entity", entityId: og }, dates: day(d.ret) });
+      const adults = it.adults || 1, childAges = [...Array(it.children || 0).fill(8), ...Array(it.infants || 0).fill(1)];
+      const cabin = { premiumeconomy: "PREMIUM_ECONOMY", business: "BUSINESS", first: "FIRST" }[it.cabin] || "ECONOMY";
+      const vid = crypto.randomUUID();
+      const H = { "content-type": "application/json", accept: "application/json", "X-Skyscanner-ChannelId": "banana", "X-Skyscanner-Market": c.market, "X-Skyscanner-Locale": c.locale, "X-Skyscanner-Currency": c.currency, "X-Skyscanner-ViewId": vid, "X-Skyscanner-TrustedFunnelId": vid };
+      const read = async (res) => {
+        if (res.status === 403 || res.status === 429) return { blocked: true };
+        if (!res.ok) return null;
+        try { return JSON.parse(await res.text()); } catch { return null; }
+      };
+      let j = await read(await fetch("/g/radar/api/v2/web-unified-search/", { method: "POST", credentials: "include", headers: H, body: JSON.stringify({ cabinClass: cabin, childAges, adults, legs, options: { includePricingOptions: true } }) }).catch(() => ({ ok: false })));
+      if (!j) return { price: null };
+      if (j.blocked) return { price: null, blocked: true };
+      // poll until every agent has answered, like the results page does
+      for (let i = 0; i < 25 && j.itineraries && j.itineraries.context && j.itineraries.context.status !== "complete" && !S.stop; i++) {
+        await new Promise((s) => setTimeout(s, 900));
+        const n = await read(await fetch("/g/radar/api/v2/web-unified-search/" + encodeURIComponent(j.context.sessionId), { credentials: "include", headers: H }).catch(() => ({ ok: false })));
+        if (!n || n.blocked || !n.itineraries) break;
+        j = n;
+      }
+      const its = j.itineraries;
+      if (!its || !its.context || its.context.status === "failure") return { price: null };
+      let res = its.results || [];
+      if (it.directOnly) res = res.filter((x) => (x.legs || []).every((l) => !l.stopCount));
+      const prices = res.map((x) => x.price && x.price.raw).filter((p) => p > 0);
+      if (!prices.length) return { price: null, none: its.context.status === "complete" };
+      const pax = adults + (it.children || 0) + (it.infants || 0);
+      return { price: Math.round(Math.min(...prices) / pax), total: Math.min(...prices), complete: its.context.status === "complete", count: res.length };
+    },
     // same trip on Google Flights / MakeMyTrip, to compare
     compare(r, d) {
       const it = r.intent || {}, rt = d.route || { from: r.from, to: r.to };
@@ -1030,12 +1067,6 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
   const ago = (t) => { if (!t) return ""; const h = Math.round((Date.now() - t) / 3600000); return h < 1 ? "seen just now" : h < 48 ? `seen ${h}h ago` : `seen ${Math.round(h / 24)}d ago`; };
 
   async function verifyTop(r, list, cur) {
-    const ping = await chrome.runtime.sendMessage({ type: "ping" }).catch(() => null);
-    if (!ping || !(ping.live >= 3)) {
-      // the extension files were updated but the old background is still running: its live check misreads prices
-      progress("Rackr was updated. Reload it once in your extensions page (edge://extensions) so live prices are read correctly. Showing recent fares for now.", 1);
-      return;
-    }
     const rows = [...list.querySelectorAll(".row")];
     let bestLive = null, checked = 0;
     for (let i = 0; i < rows.length && i < 6 && !S.stop; i++) {
@@ -1043,7 +1074,9 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (i >= 3 && (bestLive == null || r.best[i].price >= bestLive)) break;
       const d = r.best[i], row = rows[i], em = row.querySelector(".p em");
       em.textContent = "Checking live…"; em.className = "";
-      const res = await livePrice(FLY.link(r, d));
+      // same search the results page runs, so the number is exactly what Skyscanner shows; hidden tab only as a fallback
+      let res = await FLY.live(r, d).catch(() => ({ price: null }));
+      if (!res.price && !res.blocked && !res.none) res = await livePrice(FLY.link(r, d));
       if (!row.isConnected) return;
       if (res.blocked) {
         rows.slice(i, 6).forEach((x, j) => { const e = x.querySelector(".p em"); if (/Checking/.test(e.textContent)) e.textContent = `Approx, ${ago(r.best[i + j].seen)}`; });
@@ -1051,12 +1084,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         break;
       }
       checked++;
-      // a "live" price way above the recent fare is almost always a misread (page still loading, an old copy of Rackr's
-      // background still running): don't trust it, keep the recent fare and say so
-      if (res.price && res.price > d.price * 2.2) {
-        em.textContent = "Couldn't confirm live, tap to check"; em.className = "";
-        continue;
-      }
+      if (res.none) { em.textContent = "No seats on this date now"; em.className = ""; continue; }
       if (res.price) {
         d.live = res.price;
         row.querySelector(".p").firstChild.nodeValue = cur(res.price);
