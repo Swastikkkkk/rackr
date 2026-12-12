@@ -397,6 +397,7 @@ const pending = new Map(); // tabId -> {filter, prompt, until}
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (m.type === "pending:set" && sender.tab && !m.filter) { pending.delete(sender.tab.id); reply({ ok: true }); return false; }
   if (m.type === "pending:set" && sender.tab) { pending.set(sender.tab.id, { filter: m.filter, prompt: m.prompt, until: Date.now() + 60000 }); reply({ ok: true }); return false; }
+  if (m.type === "ping") { reply({ v: chrome.runtime.getManifest().version, live: 3 }); return true; }
   if (m.type === "flight:handoff") { flightHandoff(m.prompt).then(() => reply({ ok: true }), (e) => reply({ ok: false, error: String(e.message || e) })); return true; }
   if (m.type === "watch:add") { addWatch(m.watch).then(() => reply({ ok: true }), () => reply({ ok: false })); return true; }
   if (m.type === "watch:list") { chrome.storage.local.get("watches").then((x) => reply(x.watches || [])); return true; }

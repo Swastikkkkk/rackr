@@ -983,6 +983,12 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
   const ago = (t) => { if (!t) return ""; const h = Math.round((Date.now() - t) / 3600000); return h < 1 ? "seen just now" : h < 48 ? `seen ${h}h ago` : `seen ${Math.round(h / 24)}d ago`; };
 
   async function verifyTop(r, list, cur) {
+    const ping = await chrome.runtime.sendMessage({ type: "ping" }).catch(() => null);
+    if (!ping || !(ping.live >= 3)) {
+      // the extension files were updated but the old background is still running: its live check misreads prices
+      progress("Rackr was updated. Reload it once in your extensions page (edge://extensions) so live prices are read correctly. Showing recent fares for now.", 1);
+      return;
+    }
     const rows = [...list.querySelectorAll(".row")];
     let bestLive = null, checked = 0;
     for (let i = 0; i < rows.length && i < 6 && !S.stop; i++) {
@@ -998,6 +1004,12 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         break;
       }
       checked++;
+      // a "live" price way above the recent fare is almost always a misread (page still loading, an old copy of Rackr's
+      // background still running): don't trust it, keep the recent fare and say so
+      if (res.price && res.price > d.price * 2.2) {
+        em.textContent = "Couldn't confirm live, tap to check"; em.className = "";
+        continue;
+      }
       if (res.price) {
         d.live = res.price;
         row.querySelector(".p").firstChild.nodeValue = cur(res.price);
@@ -1321,7 +1333,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         a.querySelector("span").textContent = [x.country, `from ${x.origin.name}`].filter(Boolean).join(" · ");
         a.querySelector("i").style.setProperty("--w", `${Math.round(100 - ((x.price - lo) / (hi - lo)) * 85)}%`);
         a.title = `${x.origin.name} → ${x.city}: ${cur(x.price)} (recent fare)`;
-        a.addEventListener("click", () => ask(`${x.origin.name} to ${x.city}${r.intent.roundTrip ? ` return ${r.intent.stay} nights` : ""}`, { intent: { ...r.intent, from: x.origin.code, to: x.city, dates: undefined, blocked: undefined, partialOk: undefined, capped: undefined }, confirmed: true }));
+        a.addEventListener("click", () => ask(`${x.origin.name} to ${x.city}${r.intent.roundTrip ? ` return ${r.intent.stay} nights` : ""}`, { intent: { ...r.intent, from: x.origin.code, to: x.city, dates: undefined, blocked: undefined, partialOk: undefined, capped: undefined, explore: false, saidAnywhere: false, visaFree: false, scope: "both", aiFilled: [] }, confirmed: true }));
         box.appendChild(a);
       });
       const sec2 = document.createElement("div"); sec2.className = "sec";
