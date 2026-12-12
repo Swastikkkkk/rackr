@@ -960,7 +960,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       });
       const po = (x.pricingOptions || [])[0];
       const agent = po && po.agentIds && agents[po.agentIds[0]];
-      return { legs, selfTransfer: !!x.isSelfTransfer, protectedSelf: !!x.isProtectedSelfTransfer, refundable: !!(x.farePolicy && (x.farePolicy.isCancellationAllowed || x.farePolicy.isPartiallyRefundable)), changeable: !!(x.farePolicy && (x.farePolicy.isChangeAllowed || x.farePolicy.isPartiallyChangeable)), agent, options: (x.pricingOptions || []).length };
+      return { legs, mashUp: !!x.isMashUp, selfTransfer: !!x.isSelfTransfer, protectedSelf: !!x.isProtectedSelfTransfer, refundable: !!(x.farePolicy && (x.farePolicy.isCancellationAllowed || x.farePolicy.isPartiallyRefundable)), changeable: !!(x.farePolicy && (x.farePolicy.isChangeAllowed || x.farePolicy.isPartiallyChangeable)), agent, options: (x.pricingOptions || []).length };
     },
     // warnings a traveller should see before booking
     flags(itin) {
@@ -976,12 +976,15 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
           if (st.night && st.mins >= 3 * 60) out.push({ warn: 1, t: `Overnight layover in ${st.city}` });
           if (st.changeAirport) out.push({ bad: 1, t: `Change airports in ${st.city}` });
           if (V) {
-            const tv = V.transit({ cc: st.cc, mins: st.mins, changeAirport: st.changeAirport, selfTransfer: itin.selfTransfer, destCc: l.toCc, destSchengen: V.SCHENGEN.includes(l.toCc) });
+            const tv = V.transit({ cc: st.cc, mins: st.mins, changeAirport: st.changeAirport, selfTransfer: itin.selfTransfer || itin.mashUp, destCc: l.toCc, destSchengen: V.SCHENGEN.includes(l.toCc) });
             if (tv && tv.need) out.push({ bad: 1, visa: 1, t: tv.label, note: tv.note, link: tv.link });
           }
         }
         if (l.days > 0) out.push({ info: 1, t: `Lands ${l.days === 1 ? "next day" : `+${l.days} days`}` });
       }
+      const nStops = Math.max(0, ...itin.legs.map((l) => l.stops.length));
+      if (nStops >= 3) out.push({ warn: 1, t: `${nStops} stops` });
+      if (itin.mashUp && !itin.selfTransfer) out.push({ bad: 1, t: "Combined tickets from different airlines: you may need to re-check bags" });
       if (itin.selfTransfer) out.push({ bad: 1, t: itin.protectedSelf ? "Separate tickets (protected): collect and re-check bags" : "Separate tickets: collect bags and check in again, no protection if you miss it" });
       return out;
     },
@@ -1396,7 +1399,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         a.className = "row dest"; a.href = "#";
         a.innerHTML = `<div><b></b><span></span></div><div class="p"><em></em></div>`;
         a.querySelector("b").textContent = x.origin.multi ? `${d.origin.name} → ${d.city}` : d.city;
-        a.querySelector("div span").textContent = meta(d);
+        a.querySelector(":scope > div > span").textContent = meta(d);
         a.querySelector(".p").prepend(cur(d.price));
         a.querySelector("em").textContent = "Dates →";
         a.onclick = (e) => { e.preventDefault(); findDates(d); };
@@ -1574,7 +1577,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         a.querySelector(".n").textContent = i + 1;
         a.querySelector("b").textContent = d.ret ? `${f2(d.date)} → ${f2(d.ret)}` : f2(d.date);
         const nights = d.ret ? Math.round((d.ret - d.date) / 86400000) : 0;
-        a.querySelector("div span").textContent = [d.route && nRoutes > 1 ? `${d.route.from.name} → ${d.route.to.name}` : "", airlineName(d.airline), d.direct ? "Direct" : "1+ stops", nights ? `${nights} nights` : ""].filter(Boolean).join(" · ");
+        a.querySelector(":scope > div > span").textContent = [d.route && nRoutes > 1 ? `${d.route.from.name} → ${d.route.to.name}` : "", airlineName(d.airline), d.direct ? "Direct" : "1+ stops", nights ? `${nights} nights` : ""].filter(Boolean).join(" · ");
         const p = a.querySelector(".p");
         p.prepend(cur(val(d)));
         rowStatus(a, d, cur);
@@ -1758,7 +1761,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     else em.textContent = `Seen ${ago(d.seen).replace(/^seen /, "") || "recently"}`;
     if (d.live) a.querySelector(".p").firstChild.nodeValue = cur(d.live);
     if (d.itin) {
-      const sub = a.querySelector("div span");
+      const sub = a.querySelector(":scope > div > span");
       sub.textContent = d.itin.legs.map((l, i) => (d.itin.legs.length > 1 ? (i ? "Back " : "Out ") : "") + legLine(l)).join("\n");
       sub.style.whiteSpace = "pre-line";
       let fl = a.querySelector(".flg");
