@@ -299,7 +299,7 @@ async function visaHelper(tab) {
 // runs inside the page: matches fields by their label text, never touches identity, passport, contact or payment fields
 function fillVisaForm(t) {
   const out = [];
-  const SKIP = /passport|document|card|cvv|cvc|password|e-?mail|phone|mobile|name|birth|dob|gender|sex|nationality|address|otp|captcha|occupation|father|mother|spouse|signature|photo|upload|issue|expir|national id|aadhaar|pan\b/i;
+  const SKIP = /passport|passno|passexp|expdt|document|card|cvv|cvc|password|e-?mail|phone|mobile|\bname\b|fullname|birth|\bdob\b|gender|\bsex\b|nationality|address|postcode|otp|captcha|occupation|father|mother|spouse|signature|photo|upload|issue|expir|national id|aadhaar|\bpan\b|accommodation/i;
   const text = (el) => {
     const bits = [el.getAttribute("aria-label"), el.placeholder, el.name, el.id, el.title];
     if (el.id) { const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`); if (l) bits.push(l.textContent); }
@@ -309,7 +309,8 @@ function fillVisaForm(t) {
     if (!bits.slice(5).some(Boolean)) {
       let p = el.parentElement;
       for (let i = 0; i < 3 && p && p.querySelectorAll("input:not([type=hidden]),select,textarea").length === 1; i++, p = p.parentElement) bits.push(p.textContent.slice(0, 200));
-      if (!bits.slice(5).some(Boolean)) { let s = el.previousElementSibling; if (s && !s.matches("input,select,textarea")) bits.push(s.textContent.slice(0, 160)); }
+      // label in the cell or column just before the field (common on government forms)
+      for (const s of [el.previousElementSibling, el.parentElement && el.parentElement.previousElementSibling]) if (!bits.slice(5).some(Boolean) && s && !s.matches("input,select,textarea") && !s.querySelector("input,select,textarea")) bits.push(s.textContent.slice(0, 160));
     }
     return bits.filter(Boolean).join(" ").replace(/\s+/g, " ").toLowerCase();
   };
@@ -332,24 +333,35 @@ function fillVisaForm(t) {
     ["input", "change", "blur"].forEach((e) => el.dispatchEvent(new Event(e, { bubbles: true })));
     el.style.outline = "2px solid #34c759"; el.style.outlineOffset = "1px";
   };
+  // best option: exact name first ("IND - INDIA" for India), then whole-word, never a longer name that merely contains it
   const pick = (sel, words) => {
-    const opts = [...sel.options];
-    const o = opts.find((x) => words.some((w) => w && x.textContent.toLowerCase().includes(String(w).toLowerCase())));
-    if (o) { setVal(sel, o.value); return true; }
+    let best = null, bestScore = 0;
+    for (const x of sel.options) {
+      if (!x.value) continue;
+      const raw = x.textContent.trim().toLowerCase(), nm = raw.replace(/^[a-z]{2,3}\s*[-–:]\s*/, "").trim();
+      for (const w0 of words) {
+        if (!w0) continue;
+        const w = String(w0).trim().toLowerCase();
+        const sc = nm === w || raw === w ? 4 : /^[a-z]{3}$/.test(w) && w !== "air" && new RegExp(`(^|[(\\s])${w}([)\\s]|$)`).test(raw) ? 3 : new RegExp(`^${w}\\b`).test(nm) ? 3 : new RegExp(`\\b${w}\\b`).test(raw) && nm.split(/\s+/).length <= w.split(/\s+/).length + 1 ? 2 : 0;
+        if (sc > bestScore) { bestScore = sc; best = x; }
+      }
+    }
+    if (best) { setVal(sel, best.value); return true; }
     return false;
   };
   const rules = [
-    ["Arrival date", /arriv(al|ing)? date|date of arrival|date of entry|entry date|intended date|expected date|travel date|check-?in|arrival on/, (el) => el.tagName !== "SELECT" && setVal(el, dateFor(el, t.arrive))],
-    ["Departure date", /depart(ure)? date|date of departure|date of exit|exit date|leav(e|ing)|return date|check-?out/, (el) => t.leave && el.tagName !== "SELECT" && setVal(el, dateFor(el, t.leave))],
+    ["Arrival date", /arriv(al|ing)? date|date of arrival|date of entry|entry date|intended date|expected date|travel date|check-?in|arrival on|\barrdt|arr_?date|arrivaldate/, (el) => el.tagName !== "SELECT" && setVal(el, dateFor(el, t.arrive))],
+    ["Departure date", /depart(ure)? date|date of departure|date of exit|exit date|leav(e|ing)|return date|check-?out|\bdepdt|dep_?date|departuredate/, (el) => t.leave && el.tagName !== "SELECT" && setVal(el, dateFor(el, t.leave))],
     ["Length of stay", /length of stay|duration|no\.? of days|number of days|days of stay|period of stay|how many days|intended stay/, (el) => t.days && (el.tagName === "SELECT" ? pick(el, [String(t.days)]) : setVal(el, String(t.days)))],
     ["Port of entry", /port of entry|entry port|point of entry|place of entry|airport of arrival|arrival airport|arrival port|entry point|arriving at/, (el) => el.tagName === "SELECT" ? pick(el, [t.entry.code, t.entry.city]) : setVal(el, `${t.entry.city} (${t.entry.code})`)],
     ["Port of exit", /port of exit|exit port|point of exit|place of exit|departure airport|exit point/, (el) => t.exit && (el.tagName === "SELECT" ? pick(el, [t.exit.code, t.exit.city]) : setVal(el, `${t.exit.city} (${t.exit.code})`))],
     ["Country of departure", /country of (departure|boarding|embarkation|origin of travel)|coming from|last country|travell?ing from/, (el) => t.fromCountry && (el.tagName === "SELECT" ? pick(el, [t.fromCountry]) : setVal(el, t.fromCountry))],
-    ["Boarding city", /port of (embarkation|boarding)|city of (boarding|embarkation|departure)|place of boarding/, (el) => el.tagName === "SELECT" ? pick(el, [t.from.code, t.from.city]) : setVal(el, `${t.from.city} (${t.from.code})`)],
+    ["Boarding city", /port of (embarkation|boarding)|city of (boarding|embarkation|departure)|place of boarding|embark/, (el) => el.tagName === "SELECT" ? pick(el, [t.from.code, t.from.city, t.fromCountry]) : setVal(el, `${t.from.city} (${t.from.code})`)],
+    ["Travel mode", /mode of (travel|transport)|trvl ?mode|travel ?mode|means of transport/, (el) => el.tagName === "SELECT" && pick(el, ["air", "flight", "plane"])],
     ["Airline", /airline|carrier|mode of travel name/, (el) => t.airline && el.tagName !== "SELECT" && !/number|no\b/.test(text(el)) && setVal(el, t.airline)],
-    ["Purpose", /purpose/, (el) => el.tagName === "SELECT" ? pick(el, ["touris", "holiday", "leisure", "vacation", "visit"]) : setVal(el, "Tourism")],
+    ["Purpose", /purpose/, (el) => el.tagName === "SELECT" ? pick(el, ["tourism", "tourist", "holiday", "leisure", "vacation", "visit"]) : setVal(el, "Tourism")],
   ];
-  const fields = [...document.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=submit]):not([type=button]), select, textarea")].filter((el) => !el.disabled && !el.readOnly && el.offsetParent !== null && !el.value);
+  const fields = [...document.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=submit]):not([type=button]), select, textarea")].filter((el) => !el.disabled && el.offsetParent !== null && !el.value && (!el.readOnly || /dd|mm|yyyy|date|\bdt\b|dt$/i.test(`${el.placeholder} ${el.name} ${el.id}`)));
   for (const el of fields) {
     const txt = text(el);
     if (!txt || SKIP.test(txt.replace(/name of (the )?(hotel|airline)/, ""))) continue;

@@ -399,6 +399,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (m.type === "pending:set" && sender.tab) { pending.set(sender.tab.id, { filter: m.filter, prompt: m.prompt, until: Date.now() + 60000 }); reply({ ok: true }); return false; }
   if (m.type === "ping") { reply({ v: chrome.runtime.getManifest().version, live: 3 }); return true; }
   if (m.type === "flight:handoff") { flightHandoff(m.prompt).then(() => reply({ ok: true }), (e) => reply({ ok: false, error: String(e.message || e) })); return true; }
+  if (m.type === "trip:remind") { addReminders(m.reminders).then((n) => reply({ ok: true, n }), (e) => reply({ ok: false, error: String(e.message || e) })); return true; }
   if (m.type === "watch:add") { addWatch(m.watch).then(() => reply({ ok: true }), () => reply({ ok: false })); return true; }
   if (m.type === "watch:list") { chrome.storage.local.get("watches").then((x) => reply(x.watches || [])); return true; }
   if (m.type === "watch:remove") { chrome.storage.local.get("watches").then(async (x) => { await chrome.storage.local.set({ watches: (x.watches || []).filter((w) => w.id !== m.id) }); reply({ ok: true }); }); return true; }
@@ -458,21 +459,57 @@ async function cheapestIn(w, from, to) {
   });
   return days;
 }
+// live fare for one exact date, same search the results page runs (per person)
+async function liveFare(w, fromGeo, toGeo, dep, ret) {
+  if (!fromGeo || !toGeo) return null;
+  const day = (iso) => { const [y, m, d] = iso.split("-"); return { "@type": "date", year: y, month: m, day: d }; };
+  const legs = [{ legOrigin: { "@type": "entity", entityId: fromGeo }, legDestination: { "@type": "entity", entityId: toGeo }, dates: day(dep) }];
+  if (ret) legs.push({ legOrigin: { "@type": "entity", entityId: toGeo }, legDestination: { "@type": "entity", entityId: fromGeo }, dates: day(ret) });
+  const vid = crypto.randomUUID();
+  const H = { "content-type": "application/json", accept: "application/json", "X-Skyscanner-ChannelId": "banana", "X-Skyscanner-Market": w.market, "X-Skyscanner-Locale": w.locale, "X-Skyscanner-Currency": w.currency, "X-Skyscanner-ViewId": vid, "X-Skyscanner-TrustedFunnelId": vid };
+  const pax = (w.adults || 1) + (w.children || 0);
+  const cabin = { premiumeconomy: "PREMIUM_ECONOMY", business: "BUSINESS", first: "FIRST" }[w.cabin] || "ECONOMY";
+  let r = await fetch(`${w.host}/g/radar/api/v2/web-unified-search/`, { method: "POST", credentials: "include", headers: H, body: JSON.stringify({ cabinClass: cabin, childAges: Array(w.children || 0).fill(8), adults: w.adults || 1, legs, options: { includePricingOptions: true } }) });
+  if (!r.ok) return null;
+  let j = await r.json().catch(() => null);
+  for (let i = 0; i < 25 && j && j.itineraries && j.itineraries.context && j.itineraries.context.status !== "complete"; i++) {
+    await new Promise((res) => setTimeout(res, 900));
+    r = await fetch(`${w.host}/g/radar/api/v2/web-unified-search/${encodeURIComponent(j.context.sessionId)}`, { credentials: "include", headers: H });
+    const n = r.ok ? await r.json().catch(() => null) : null;
+    if (!n || !n.itineraries) break;
+    j = n;
+  }
+  const res = (j && j.itineraries && j.itineraries.results) || [];
+  const prices = res.map((x) => x.price && x.price.raw).filter((p) => p > 0);
+  return prices.length ? Math.round(Math.min(...prices) / pax) : null;
+}
+const isoD = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 async function checkWatches() {
   const { watches = [] } = await chrome.storage.local.get("watches");
   const next = [];
   for (const w of watches) {
     try {
       const out = await cheapestIn(w, w.from, w.to);
-      let best = null;
+      let best = null, dep = null, ret = null;
       if (out && w.rt) {
-        // round trip: departure + a return about `stay` days later (next month's calendar not needed for most stays)
+        // round trip: departure + a return about `stay` days later
         const back = await cheapestIn(w, w.to, w.from);
-        for (const [k, p] of out) { const d = new Date(k); for (let n = w.stay - 2; n <= w.stay + 2; n++) { const b = new Date(d); b.setDate(b.getDate() + n); const q = back && back.get(b.toDateString()); if (q && (best == null || p + q < best)) best = p + q; } }
-      } else if (out) best = Math.min(...out.values());
-      if (best != null && isFinite(best) && best < w.last * 0.97) {
-        chrome.notifications.create(w.id, { type: "basic", iconUrl: "icons/128.png", title: `Price drop: ${w.fromName} → ${w.toName}`, message: `Now from ${w.currency} ${Math.round(best).toLocaleString()} (was ${Math.round(w.last).toLocaleString()}) in ${w.month}. Tap to open.`, priority: 2 });
-        w.last = best;
+        for (const [k, p] of out) { const d = new Date(k); for (let n = w.stay - 2; n <= w.stay + 2; n++) { const b = new Date(d); b.setDate(b.getDate() + n); const q = back && back.get(b.toDateString()); if (q && (best == null || p + q < best)) { best = p + q; dep = d; ret = b; } } }
+      } else if (out) for (const [k, p] of out) if (best == null || p < best) { best = p; dep = new Date(k); }
+      if (best != null && isFinite(best) && best < w.last * 0.97 && dep) {
+        // confirm the drop with a live search before telling anyone: cached fares can be stale
+        const live = await liveFare(w, w.fromGeo, w.toGeo, isoD(dep), ret && isoD(ret)).catch(() => null);
+        const price = live || null;
+        const ymd = (d) => isoD(d).slice(2).replace(/-/g, "");
+        const link = `${w.host}/transport/flights/${w.from.toLowerCase()}/${w.to.toLowerCase()}/${ymd(dep)}/${ret ? ymd(ret) + "/" : ""}?adultsv2=${w.adults || 1}&cabinclass=${w.cabin || "economy"}&rtn=${ret ? 1 : 0}`;
+        if (price && price < w.last * 0.97) {
+          chrome.notifications.create(w.id, { type: "basic", iconUrl: "icons/128.png", title: `Price drop: ${w.fromName} → ${w.toName}`, message: `${w.currency} ${price.toLocaleString()} per person on ${dep.toDateString()} (was ${Math.round(w.last).toLocaleString()}). Checked live just now. Tap to book.`, priority: 2 });
+          w.last = price; w.link = link;
+        } else if (!live && !w.fromGeo) {
+          // older watch without place ids: say it's a recent fare, not a live one
+          chrome.notifications.create(w.id, { type: "basic", iconUrl: "icons/128.png", title: `Possible drop: ${w.fromName} → ${w.toName}`, message: `Recent fares show ${w.currency} ${Math.round(best).toLocaleString()} around ${dep.toDateString()}. Tap to check the live price.`, priority: 1 });
+          w.last = best; w.link = link;
+        }
       }
       w.checked = Date.now();
     } catch {}
@@ -482,8 +519,35 @@ async function checkWatches() {
   }
   await chrome.storage.local.set({ watches: next });
 }
-chrome.alarms.onAlarm.addListener((a) => { if (a.name === "rackr-watch") checkWatches(); });
+// trip reminders: apply for the visa in time, file the arrival card when its window opens
+async function addReminders(list) {
+  const { reminders = {} } = await chrome.storage.local.get("reminders");
+  for (const r of list || []) {
+    if (!r || !r.id || !(r.when > Date.now() - 60000)) continue;
+    reminders[r.id] = r;
+    await chrome.alarms.create("rackr-rem:" + r.id, { when: Math.max(Date.now() + 60000, r.when) });
+  }
+  await chrome.storage.local.set({ reminders });
+  return Object.keys(reminders).length;
+}
+chrome.alarms.onAlarm.addListener(async (a) => {
+  if (a.name === "rackr-watch") return checkWatches();
+  if (a.name.startsWith("rackr-rem:")) {
+    const id = a.name.slice(10);
+    const { reminders = {} } = await chrome.storage.local.get("reminders");
+    const r = reminders[id];
+    if (r) chrome.notifications.create("rem:" + id, { type: "basic", iconUrl: "icons/128.png", title: r.title, message: r.msg, priority: 2, requireInteraction: true });
+  }
+});
 chrome.notifications.onClicked.addListener(async (id) => {
+  if (id.startsWith("rem:")) {
+    const { reminders = {} } = await chrome.storage.local.get("reminders");
+    const r = reminders[id.slice(4)];
+    if (r && r.link) chrome.tabs.create({ url: r.link });
+    delete reminders[id.slice(4)];
+    await chrome.storage.local.set({ reminders });
+    return;
+  }
   const { watches = [] } = await chrome.storage.local.get("watches");
   const w = watches.find((x) => x.id === id);
   if (w) chrome.tabs.create({ url: w.link });
