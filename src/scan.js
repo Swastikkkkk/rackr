@@ -715,7 +715,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const all = froms.flatMap((f) => tos.map((t) => [f, t])).filter(([f, t]) => f.code !== t.code);
       if (all.length <= 3) return all;
       const dest = [];
-      for (const t of tos.slice(0, 8)) {
+      for (const t of tos.slice(0, 40)) {
         const list = await FLY.get(`/g/autosuggest-search/api/v1/search-flight/${c.market}/${c.locale}/${encodeURIComponent(t.code)}`).catch(() => []);
         const h = (list || []).find((x) => x.PlaceId === t.code) || (list || [])[0];
         if (h) dest.push({ t, city: h.CityId || h.PlaceId, cc: String(h.CountryId).toLowerCase(), cname: h.CountryName });
@@ -1478,7 +1478,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (!r.el || !r.el.isConnected || !r.el.parentElement) return;
       const d = getComputedStyle(r.el.parentElement).display;
       if (/flex|grid/.test(d)) { r.el.style.order = i; r.el.setAttribute("data-rackr-order", ""); }
-      if (i < 3 && f.sort === "disc") r.el.setAttribute("data-rackr-best", "");
+      if (i < 3 && ["disc", "savings", "best", "rating"].includes(f.sort)) r.el.setAttribute("data-rackr-best", "");
     });
   }
 
