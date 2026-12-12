@@ -97,6 +97,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
 .sv{font-size:12px;color:#1a7f37;font-weight:500}
 .empty{grid-column:1/-1;text-align:center;color:#86868b;font-size:14px;padding:36px 0}
 .card:focus-visible,button:focus-visible{outline:2px solid #0a84ff;outline-offset:2px}
+.srch{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:-6px}.srch span{padding:4px 10px;border-radius:999px;background:#ececf0;font-size:12px;font-weight:600;color:#1d1d1f}.srch span.dflt{background:transparent;border:1px dashed #d1d1d6;color:#86868b;font-weight:500}.srch .edit{margin-left:auto;font-size:12.5px;font-weight:600;color:#0a66d8;padding:4px 2px}.srch .edit:hover{text-decoration:underline}
 .fl .sec{color:#1d1d1f;font-size:13px;margin:6px 2px -6px}
 .pickc{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px 14px;padding:16px 18px 14px;border-radius:18px;background:#1d1d1f;color:#fff;text-decoration:none;transition:transform .15s}.pickc:hover{transform:translateY(-1px)}
 .pickc .pl{min-width:0}.pickc b{font-size:17px;letter-spacing:-.01em}.pickc .pl span{display:block;margin-top:2px}
@@ -988,8 +989,11 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
           const ai = await Promise.race([chrome.runtime.sendMessage({ type: "ai:parse", prompt }).catch(() => null), new Promise((r) => setTimeout(() => r(null), 4000))]);
           intent = mergeAI(intent, ai, prompt);
         }
-        if (!(opts && opts.confirmed)) { renderPlan(prompt, intent); progress("Check the search, then press Search", 1); return; }
+        // a clear request runs straight away (the results show what was searched, with Edit); only unclear ones get the form first
+        const clear = intent.from && (intent.to ? !intent.explore || intent.saidAnywhere : intent.saidAnywhere) && !(intent.fixes || []).length && !(intent.aiFilled || []).some((k) => k === "from" || k === "to");
+        if (!(opts && opts.confirmed) && !clear) { renderPlan(prompt, intent); progress("Check the search, then press Search", 1); return; }
         const r = await FLY.run(intent, progress);
+        r.prompt = prompt;
         renderFlights(r);
         progress(r.intent && r.intent.blocked ? `Skyscanner paused the checks (human check), so this is what was found before that: ${r.best.length} dates` : r.best.length ? `Cheapest of ${r.best.length} dates checked` : "No prices found for that search", 1);
       } else {
@@ -1360,6 +1364,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     sm.className = "from";
     head.appendChild(sm);
     wrap.appendChild(head);
+    wrap.appendChild(searchedBar(r));
     const npax = (r.intent.adults || 1) + (r.intent.children || 0) + (r.intent.infants || 0);
     const f2 = (x) => x.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
     const multi = !!(r.cities && r.cities.length > 1) || r.best.some((d) => d.route && (d.route.from.code !== r.best[0].route?.from.code || d.route.to.code !== r.best[0].route?.to.code));
@@ -1527,6 +1532,27 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     rememberLater("flights", r);
   }
 
+  // one line: what was searched. Things the user didn't say are lighter, so nothing is a hidden assumption; Edit opens the form
+  function searchedBar(r) {
+    const it = r.intent || {};
+    const bar = document.createElement("div"); bar.className = "srch";
+    const add = (txt, said, tip) => { const c = document.createElement("span"); c.textContent = txt; if (!said) { c.className = "dflt"; c.title = tip || "You didn't say this, so Rackr used the usual default. Tap Edit to change it."; } bar.appendChild(c); };
+    const fmt = (d) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    if (it.dates) add(it.dates.length <= 3 ? it.dates.map(fmt).join(", ") : `${fmt(it.dates[0])} to ${fmt(it.dates[it.dates.length - 1])}`, true);
+    else if (it.monthSet) add(it.months.length > 1 ? `${monthName(it.months[0])} to ${monthName(it.months[it.months.length - 1])}` : monthName(it.months[0]), true);
+    else add("Any date, next 12 months", false);
+    add(it.roundTrip ? `Return, ${it.stay} nights${it.stayGiven ? "" : " (about)"}` : "One-way", !!it.roundTrip);
+    const pax = (it.adults || 1) + (it.children || 0) + (it.infants || 0);
+    add(`${pax} traveller${pax > 1 ? "s" : ""}`, !!it.paxGiven);
+    add({ premiumeconomy: "Premium economy", business: "Business", first: "First" }[it.cabin] || "Economy", !!it.cabinGiven);
+    if (it.directOnly) add("Direct only", true);
+    if (it.weekends) add("Weekends", true);
+    if (it.maxPrice) add(`Under ${Number(it.maxPrice).toLocaleString()}`, true);
+    const ed = document.createElement("button"); ed.type = "button"; ed.className = "edit"; ed.textContent = "Edit search";
+    ed.onclick = () => renderPlan(r.prompt || root.querySelector(".ask input").value, it);
+    bar.appendChild(ed);
+    return bar;
+  }
   const airlineName = (a) => String(a || "").split(" / ").filter(Boolean).map((x) => AIRLINES[x] || x).join(" / ");
   function rowStatus(a, d, cur) {
     const em = a.querySelector(".p em");
