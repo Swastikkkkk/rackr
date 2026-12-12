@@ -1158,6 +1158,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         else progress(`No matches in ${current().length} products. Try a wider range${S.deep ? "" : ", or Scan more from the popup"}.`, 1);
       }
     } catch (e) {
+      reportErr("ask", e);
       progress(e.message, 1);
       const grid = root.querySelector(".grid");
       grid.innerHTML = "";
@@ -1552,7 +1553,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         h.textContent = `${c0.city} showed ${cur(c0.price)} recently, but no dates matched it. Tap ${c0.city} below to check its dates.`;
         wrap.appendChild(h);
       }
-      try { const vc = visaCard(r, b0); if (vc) wrap.appendChild(vc); } catch (e) { console.warn("[rackr] visa", e); }
+      try { const vc = visaCard(r, b0); if (vc) wrap.appendChild(vc); } catch (e) { console.warn("[rackr] visa", e); reportErr("visa", e); }
     }
     if (r.cities && r.cities.length > 1) {
       // every destination city in the country, cheapest first; tap one for its own cheapest dates
@@ -1932,6 +1933,14 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         progress(`Multi-city trip, live: ${cur(res.price)} per person`, 1);
       } else note0.textContent = "Couldn't price it as one ticket right now. The total above is the sum of the cheapest one-way fares; tap Book to see live prices.";
     }).catch(() => { if (note0.isConnected) note0.textContent = "Couldn't price it as one ticket right now. Tap Book to see live prices."; });
+  }
+  // anonymous bug reports: only real code errors (not friendly messages like "no fares"), no URLs or prompts
+  function reportErr(area, e) {
+    try {
+      if (!e || (e.name === "Error" && !e.stack)) return;
+      if (e.name === "Error" && !/is not|undefined|null|Cannot|Unexpected|failed to fetch/i.test(String(e.message))) return;
+      chrome.runtime.sendMessage({ type: "err:report", area, msg: String(e.message || e).slice(0, 400), stack: String(e.stack || "").slice(0, 1200), host: location.hostname }).catch(() => {});
+    } catch {}
   }
   const airlineName = (a) => String(a || "").split(" / ").filter(Boolean).map((x) => AIRLINES[x] || x).join(" / ");
   function rowStatus(a, d, cur) {
@@ -2371,7 +2380,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
   try { chrome.storage.local.get("visaRules").then((x) => { if (x && x.visaRules && globalThis.RackrVisa) globalThis.RackrVisa.setOverrides(x.visaRules); }).catch(() => {}); } catch {}
   chrome.runtime.onMessage.addListener((m, _s, reply) => {
     (async () => {
-      try { await handle(m, reply); } catch (e) { console.warn("[rackr]", e); try { reply({ error: String(e.message || e), count: 0, discounted: 0, maxDiscount: 0, buckets: [] }); } catch {} }
+      try { await handle(m, reply); } catch (e) { console.warn("[rackr]", e); reportErr("handle:" + (m && m.type), e); try { reply({ error: String(e.message || e), count: 0, discounted: 0, maxDiscount: 0, buckets: [] }); } catch {} }
     })();
     return true;
   });

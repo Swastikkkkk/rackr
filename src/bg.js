@@ -399,6 +399,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (m.type === "pending:set" && sender.tab) { pending.set(sender.tab.id, { filter: m.filter, prompt: m.prompt, until: Date.now() + 60000 }); reply({ ok: true }); return false; }
   if (m.type === "ping") { selfUpdate(); reply({ v: chrome.runtime.getManifest().version, live: 3 }); return true; }
   if (m.type === "flight:handoff") { flightHandoff(m.prompt).then(() => reply({ ok: true }), (e) => reply({ ok: false, error: String(e.message || e) })); return true; }
+  if (m.type === "err:report") { reportErr(m.area, m.msg, m.stack, m.host); reply({ ok: true }); return true; }
   if (m.type === "push:test") { phonePush("Rackr is connected", "Price drops and trip reminders will show up here.", "https://swastikkkkk.github.io/rackr/").then((ok) => reply({ ok })); return true; }
   if (m.type === "trip:remind") { addReminders(m.reminders).then((n) => reply({ ok: true, n }), (e) => reply({ ok: false, error: String(e.message || e) })); return true; }
   if (m.type === "watch:add") { addWatch(m.watch).then(() => reply({ ok: true }), () => reply({ ok: false })); return true; }
@@ -520,6 +521,23 @@ async function checkWatches() {
   }
   await chrome.storage.local.set({ watches: next });
 }
+// anonymous error reports (version, area, message, stack, site name only) so bugs get fixed; at most 20 a day
+const ERR_URL = "https://oceaylrebzflgyxfjqfb.supabase.co/rest/v1/rackr_errors", ERR_KEY = "sb_publishable_6XZVSO2cS78UBwjFwVpoxw_CRywY421";
+const errSeen = new Set();
+async function reportErr(area, msg, stack, host) {
+  try {
+    const k = area + "|" + msg; if (errSeen.has(k)) return; errSeen.add(k);
+    const day = new Date().toDateString();
+    const { errDay, errCount = 0, noErrReports } = await chrome.storage.local.get(["errDay", "errCount", "noErrReports"]);
+    if (noErrReports) return;
+    const n = errDay === day ? errCount : 0;
+    if (n >= 20) return;
+    await chrome.storage.local.set({ errDay: day, errCount: n + 1 });
+    await fetch(ERR_URL, { method: "POST", headers: { apikey: ERR_KEY, "content-type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify({ v: chrome.runtime.getManifest().version, area: String(area).slice(0, 40), msg: String(msg).slice(0, 500), stack: String(stack || "").replace(/chrome-extension:\/\/[a-z]+/g, "ext").slice(0, 1500), host: String(host || "").slice(0, 100) }) });
+  } catch {}
+}
+self.addEventListener("error", (e) => reportErr("bg", e.message, e.error && e.error.stack, ""));
+self.addEventListener("unhandledrejection", (e) => reportErr("bg-promise", e.reason && (e.reason.message || String(e.reason)), e.reason && e.reason.stack, ""));
 // phone alerts: every Rackr notification also goes to the user's private ntfy topic (free app, no account)
 async function phonePush(title, message, link) {
   try {
