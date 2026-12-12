@@ -1572,7 +1572,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     return {
       toCc, fromCc, country: W.countries[toCc] || r.to.name, fromCountry: W.countries[fromCc] || "",
       arrive: iso(d.date), leave: d.ret ? iso(d.ret) : null, nights, days: nights != null ? nights + 1 : null,
-      entry: { code: rt.to.code, city: rt.to.name }, exit: d.ret ? { code: rt.to.code, city: rt.to.name } : null, from: { code: rt.from.code, city: rt.from.name },
+      entry: { code: /^[A-Z]{3}$/.test(rt.to.code) ? rt.to.code : "", city: rt.to.name }, exit: d.ret ? { code: /^[A-Z]{3}$/.test(rt.to.code) ? rt.to.code : "", city: rt.to.name } : null, from: { code: /^[A-Z]{3}$/.test(rt.from.code) ? rt.from.code : "", city: rt.from.name },
       airline: airlineName(d.airline), travellers: (r.intent.adults || 1) + (r.intent.children || 0) + (r.intent.infants || 0), purpose: "Tourism", saved: Date.now(),
     };
   }
@@ -1635,7 +1635,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       if (indian) v.before.forEach(([l, u, win], i) => { if (win) rem.push({ id: `${idb}-card${i}`, when: at10(addD(arr2, -win)), title: `Fill your ${v.name} arrival form now`, msg: `${l.split(",")[0]}: it's free and needed before you land on ${f1(arr2)}. Tap to open the official site.`, link: u }); });
       if (rem.length) { const rr = await chrome.runtime.sendMessage({ type: "trip:remind", reminders: rem }).catch(() => null); trip.reminded = !!(rr && rr.ok); trip.remCount = rem.length; }
       sheet.innerHTML = ""; sheet.hidden = false;
-      const rows = [["Arrival date", fmt(trip.arrive)], trip.leave && ["Departure date", fmt(trip.leave)], trip.days && ["Length of stay", `${trip.days} days (${trip.nights} nights)`], ["Port of entry", `${trip.entry.city} airport (${trip.entry.code})`], trip.exit && ["Port of exit", `${trip.exit.city} airport (${trip.exit.code})`], ["Flying from", `${trip.from.city} (${trip.from.code})${trip.fromCountry ? ", " + trip.fromCountry : ""}`], trip.airline && ["Airline", trip.airline], ["Travellers", String(trip.travellers)], ["Purpose of visit", "Tourism"]].filter(Boolean);
+      const rows = [["Arrival date", fmt(trip.arrive)], trip.leave && ["Departure date", fmt(trip.leave)], trip.days && ["Length of stay", `${trip.days} days (${trip.nights} nights)`], ["Port of entry", trip.entry.code ? `${trip.entry.city} airport (${trip.entry.code})` : `${trip.entry.city} (airport is on your ticket)`], trip.exit && ["Port of exit", trip.exit.code ? `${trip.exit.city} airport (${trip.exit.code})` : `${trip.exit.city} (airport is on your ticket)`], ["Flying from", `${trip.from.city}${trip.from.code ? ` (${trip.from.code})` : ""}${trip.fromCountry ? ", " + trip.fromCountry : ""}`], trip.airline && ["Airline", trip.airline], ["Travellers", String(trip.travellers)], ["Purpose of visit", "Tourism"]].filter(Boolean);
       for (const [k, val] of rows) {
         const row = document.createElement("div"); row.className = "vr";
         row.innerHTML = '<span></span><b></b><button type="button">Copy</button>';
