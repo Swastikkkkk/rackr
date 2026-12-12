@@ -1468,7 +1468,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         d.title = x.min ? `${monthName(x.m)}: from ${cur(x.min)}. Tap to see only ${monthName(x.m)}.` : `${monthName(x.m)}: no fares`;
         const pz = document.createElement("small"); pz.textContent = x.min ? short(x.min) : "–";
         const bar = document.createElement("i");
-        bar.style.height = x.min ? `${hi === lo ? 60 : 18 + ((x.min - lo) / (hi - lo)) * 72}%` : "3px";
+        bar.style.height = x.min ? `${hi === lo ? 45 : 12 + ((x.min - lo) / (hi - lo)) * 52}%` : "3px";
         const lab = document.createElement("span");
         lab.textContent = new Date(`${x.m}-01T00:00:00`).toLocaleString(undefined, { month: "short" });
         d.append(pz, bar, lab);
