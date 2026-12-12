@@ -32,6 +32,24 @@
   const sum = document.getElementById("alSum"), box = document.getElementById("phoneBox");
   if (sum && box) { const f = () => box.classList.toggle("on", /^on\b/.test(sum.textContent)); new MutationObserver(f).observe(sum, { childList: true, characterData: true, subtree: true }); f(); }
 
+  // theme switch with a circular reveal from the switch (View Transitions)
+  const html = document.documentElement, tb = document.getElementById("theme");
+  const apply = (t) => { if (t === "light") html.dataset.theme = "light"; else delete html.dataset.theme; if (tb) { tb.setAttribute("aria-checked", String(t === "light")); } try { localStorage.setItem("rackr-theme", t); } catch {} };
+  chrome.storage.local.get("theme").then((o) => { if (o && o.theme && o.theme !== (html.dataset.theme || "dark")) apply(o.theme); }).catch(() => {});
+  if (tb) {
+    tb.setAttribute("aria-checked", String(html.dataset.theme === "light"));
+    tb.onclick = () => {
+      const next = html.dataset.theme === "light" ? "dark" : "light";
+      chrome.storage.local.set({ theme: next }).catch(() => {});
+      if (!document.startViewTransition || reduce) { apply(next); return; }
+      const r = tb.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      document.startViewTransition(() => apply(next)).ready.then(() => {
+        html.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] }, { duration: 520, easing: "cubic-bezier(.4,0,.2,1)", pseudoElement: "::view-transition-new(root)" });
+      });
+    };
+  }
+
   // cycling placeholder
   const form = document.getElementById("ask"), q = document.getElementById("q");
   if (!form || !q) return;
