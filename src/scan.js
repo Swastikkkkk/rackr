@@ -564,7 +564,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       const home = homeCc && (Object.values({ india: A.countryOf("india") }).find((x) => x && x.cc === homeCc.toLowerCase()) || { name: (W && W.countries[homeCc.toUpperCase()]) || homeCc.toUpperCase(), cc: homeCc.toLowerCase(), airports: [] });
       if (intent.scope === "domestic" && home) return { kind: "country", ctry: { ...home } };
       // "india to anywhere": from a whole country, anywhere means abroad (say "within india" for trips at home)
-      if (intent.scope === "both" && fs.kind === "country" && home) intent.scope = "intl";
+      if (intent.scope === "both" && home && (fs.kind === "country" || A.countryOf(String(intent.from || "")))) intent.scope = "intl";
       const abroad = intent.scope === "intl" || !!intent.visaFree;
       return { kind: "group", group: { name: abroad && home ? `Anywhere outside ${home.name}` : "Anywhere", any: true, exclude: abroad && home ? [home.cc] : [], visa: !!intent.visaFree, top: 6 } };
     },
