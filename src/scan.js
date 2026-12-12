@@ -122,7 +122,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
 .leg{padding:12px 14px;border-radius:14px;background:#f7f7f9}.lgh{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#6e6e73;margin-bottom:8px}.lgh b{color:#1d1d1f;font-weight:600}
 .tl{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px}.tp b{display:block;font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1.1}.tp b sup{font-size:10px;font-weight:700;color:#b3261e;margin-left:2px}.tp span{font-size:12px;font-weight:600;color:#6e6e73}.tp.r{text-align:right}
 .ln{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}.ln small{font-size:11px;color:#6e6e73;white-space:nowrap}.ln .lt{font-weight:600;color:#1d1d1f}
-.bar{position:relative;display:block;width:100%;height:2px;background:#c7c7cc;border-radius:2px}.bar::before,.bar::after{content:"";position:absolute;top:-3px;width:8px;height:8px;border-radius:50%;background:#1d1d1f}.bar::before{left:-2px}.bar::after{right:-2px}.bar u{position:absolute;top:-3px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#fff;border:2px solid #86868b;box-sizing:border-box}
+.tbar{position:relative;display:block;width:100%;height:2px;background:#c7c7cc;border-radius:2px}.tbar::before,.tbar::after{content:"";position:absolute;top:-3px;width:8px;height:8px;border-radius:50%;background:#1d1d1f}.tbar::before{left:-2px}.tbar::after{right:-2px}.tbar u{position:absolute;top:-4px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff;border:2px solid #1d1d1f;box-sizing:border-box;text-decoration:none}
 .steps{margin-top:10px}.steps summary{cursor:pointer;font-size:12px;font-weight:600;color:#0a66d8;list-style:none}.steps summary::-webkit-details-marker{display:none}.steps summary::after{content:" ▾"}.steps[open] summary::after{content:" ▴"}
 .steps ol{list-style:none;margin:10px 0 0;padding:0;position:relative}.steps li{display:grid;grid-template-columns:44px 1fr;gap:10px;position:relative;padding:3px 0}.steps time{font-size:13px;font-weight:700;text-align:right}.steps li div{position:relative;padding-left:16px;border-left:2px solid #d1d1d6}.steps li b{display:block;font-size:13px;font-weight:600}.steps li span{display:block;font-size:11.5px;color:#86868b}
 .steps li.pt div::before{content:"";position:absolute;left:-6px;top:4px;width:10px;height:10px;border-radius:50%;background:#1d1d1f}.steps li.fly div{border-left-style:solid;border-left-color:#1d1d1f;padding-top:4px;padding-bottom:6px}.steps li.fly b{font-weight:500;color:#3a3a3c}
@@ -2013,7 +2013,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
   function renderLeg(l, label) {
     const el = document.createElement("div"); el.className = "leg";
     const day = new Date(l.dep).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-    el.innerHTML = '<div class="lgh"><b></b><span></span></div><div class="tl"><div class="tp"><b></b><span></span></div><div class="ln"><small class="lt"></small><i class="bar"></i><small class="lb"></small></div><div class="tp r"><b></b><span></span></div></div>';
+    el.innerHTML = '<div class="lgh"><b></b><span></span></div><div class="tl"><div class="tp"><b></b><span></span></div><div class="ln"><small class="lt"></small><i class="tbar"></i><small class="lb"></small></div><div class="tp r"><b></b><span></span></div></div>';
     el.querySelector(".lgh b").textContent = (label ? label + " · " : "") + day;
     el.querySelector(".lgh span").textContent = `${l.fromCity} → ${l.toCity}`;
     const [a, z] = el.querySelectorAll(".tp");
@@ -2022,7 +2022,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     if (l.days) { const sup = document.createElement("sup"); sup.textContent = `+${l.days}`; z.querySelector("b").appendChild(sup); }
     el.querySelector(".lt").textContent = hm(l.mins);
     el.querySelector(".lb").textContent = l.stops.length ? `${l.stops.length} stop${l.stops.length > 1 ? "s" : ""} · ${l.stops.map((x) => x.code).join(", ")}` : "Direct";
-    const bar = el.querySelector(".bar");
+    const bar = el.querySelector(".tbar");
     // dots placed by when each stop happens in the journey
     const t0 = new Date(l.dep).getTime(), span = Math.max(1, new Date(l.arr).getTime() - t0 + (l.days ? 0 : 0));
     (l.segs || []).slice(0, -1).forEach((g, i) => { const dot = document.createElement("u"); const at = (new Date(g.arr).getTime() - t0) / (l.mins * 60000 || span); dot.style.left = `${Math.min(92, Math.max(8, at * 100))}%`; dot.title = `${l.stops[i] ? l.stops[i].city + ", " + hm(l.stops[i].mins) : ""}`; bar.appendChild(dot); });
