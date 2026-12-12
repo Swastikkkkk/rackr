@@ -734,8 +734,13 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       for (const k of perOrigin.flat()) { const p = byCountry.get(k.country); if (!p || k.price < p.price) byCountry.set(k.country, k); }
       let countries = [...byCountry.values()];
       if (!countries.length) throw new Error("Couldn't read Skyscanner's Everywhere view right now. Try again in a minute.");
+      // fill missing country codes from the world list, so ordering rules always apply
+      const ccOf = new Map(((globalThis.RackrWorld && RackrWorld.countries) || []).map(([cc, n]) => [n.toLowerCase(), cc.toLowerCase()]));
+      for (const k of countries) if (!k.cc) k.cc = ccOf.get(k.country.toLowerCase()) || null;
       const homeName = (countries.find((k) => k.cc === home) || {}).country || "India";
       countries.forEach((k) => { k.home = k.cc === home; k.visa = k.home ? null : A.visaOf(k.country); });
+      // "india to anywhere": from a whole country, anywhere means abroad (say "within india" for home trips)
+      if (intent.scope === "both" && ccOf.has(String(intent.from).toLowerCase().trim()) && countries.some((k) => !k.home)) intent.scope = "intl";
       if (intent.scope === "intl") countries = countries.filter((k) => !k.home);
       if (intent.scope === "domestic") countries = countries.filter((k) => k.home);
       if (intent.visaFree) countries = countries.filter((k) => k.home || k.visa);

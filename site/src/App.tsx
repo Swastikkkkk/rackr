@@ -1,8 +1,8 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { LuPlaneTakeoff, LuGlobe, LuLanguages, LuListChecks, LuBadgeCheck, LuBellRing, LuTag, LuMic, LuArrowRight, LuGithub, LuDownload, LuRoute, LuStamp } from "react-icons/lu";
+import { LuPlaneTakeoff, LuGlobe, LuLanguages, LuListChecks, LuBadgeCheck, LuBellRing, LuTag, LuMic, LuArrowRight, LuGithub, LuDownload, LuRoute, LuStamp, LuVolume2, LuVolumeX } from "react-icons/lu";
 import { StarsBackground } from "@/components/ui/stars-background";
 import { ShootingStars } from "@/components/ui/shooting-stars";
 import { Spotlight } from "@/components/ui/spotlight-new";
@@ -27,9 +27,9 @@ const PROMPTS = [
   { quote: "india to china", name: "Checks all 119 Indian airports, every Chinese city", title: "Skyscanner" },
   { quote: "delhi se goa sabse sasta", name: "Hinglish works", title: "Skyscanner" },
   { quote: "chaina from noida", name: "Reads typos, expands Noida to DEL, HDO and Jewar", title: "Skyscanner" },
-  { quote: "delhi to europe 2 adults", name: "Ranks 90 cities across Europe", title: "Skyscanner" },
+  { quote: "delhi to europe and back in may, 2 adults", name: "Ranks 90 cities across Europe", title: "Skyscanner" },
   { quote: "weekend trip bangalore to goa", name: "Leaves Fri or Sat, back in 2 nights", title: "Skyscanner" },
-  { quote: "delhi to bangkok in march, then bali, then back", name: "Cheapest multi-city dates, priced as one ticket", title: "Skyscanner" },
+  { quote: "delhi to bangkok in march, then bali, then back to delhi", name: "Cheapest multi-city dates, priced as one ticket", title: "Skyscanner" },
   { quote: "fly into bangkok and out of phuket", name: "Open-jaw trips", title: "Skyscanner" },
   { quote: "between 60 and 90% off, no kids", name: "Real discount range, even where the site only has buckets", title: "Any store" },
   { quote: "under 1500 with max discount", name: "Sorts by the actual saving", title: "Myntra, Ajio, H&M" },
@@ -159,22 +159,19 @@ export default function App() {
         <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[1fr_auto]">
           <div className="reveal">
             <p className="text-[13px] font-semibold tracking-wider text-neutral-500 uppercase">See it in 30 seconds</p>
-            <h2 className="mt-3 text-[38px] leading-[1.08] font-semibold tracking-[-0.03em] text-white sm:text-[48px]">One question. 119 airports. One answer.</h2>
+            <h2 className="mt-3 text-[38px] leading-[1.08] font-semibold tracking-[-0.03em] text-white sm:text-[48px]">One question. 4,008 airports. One answer.</h2>
             <p className="mt-5 max-w-lg text-[17px] leading-relaxed text-neutral-400">Searching city by city takes an evening. Rackr reads your request, shows what it understood, checks every airport and every destination, and puts the cheapest on top.</p>
-            <a href="/rackr/rackr-launch.mp4" download className="mt-8 inline-flex items-center gap-2 rounded-full border border-white/15 px-5 py-2.5 text-[14px] font-semibold text-white transition hover:border-white/40"><LuDownload className="size-4" />Download the video</a>
           </div>
-          <div className="reveal mx-auto w-[300px] rounded-[44px] border border-white/10 bg-neutral-950 p-2.5 shadow-[0_40px_120px_-20px_rgba(0,0,0,.9)] sm:w-[340px]">
-            <video className="aspect-[9/16] w-full rounded-[36px] bg-black" src="/rackr/rackr-launch.mp4" poster="/rackr/rackr-launch-poster.jpg" autoPlay muted loop playsInline controls preload="metadata" />
-          </div>
+          <LaunchVideo />
         </div>
       </section>
 
       {/* stats */}
       <section className="border-y border-white/5 px-5 py-16">
         <div className="reveal mx-auto grid max-w-5xl grid-cols-2 gap-10 text-center md:grid-cols-4">
-          {[[119, "Indian airports searched, small ones too"], [72, "cities in China from one search"], [393, "dates checked in about 25 seconds"], [90, "cities ranked for “delhi to europe”"]].map(([n, l]) => (
+          {[[4008, "airports in 233 countries, small ones too"], [72, "cities in China from one search"], [393, "dates checked in about 25 seconds"], [90, "cities ranked for “delhi to europe”"]].map(([n, l]) => (
             <div key={l as string}>
-              <CountUp to={n as number} duration={1.6} className="text-[44px] font-semibold tracking-tight text-white" />
+              <CountUp to={n as number} duration={1.6} separator="," className="text-[44px] font-semibold tracking-tight text-white" />
               <div className="mt-1 text-[13px] text-neutral-500">{l}</div>
             </div>
           ))}
@@ -340,6 +337,24 @@ export default function App() {
           <span>Not affiliated with Skyscanner. Prices come from Skyscanner and change often. <a href="/rackr/privacy.html" className="text-neutral-300 hover:text-white">Privacy</a></span>
         </div>
       </footer>
+    </div>
+  );
+}
+
+function LaunchVideo() {
+  const v = useRef<HTMLVideoElement>(null);
+  const [muted, setMuted] = useState(true);
+  const toggle = () => {
+    const el = v.current; if (!el) return;
+    if (muted) { el.currentTime = 0; el.muted = false; el.volume = 0.8; el.play(); } else el.muted = true;
+    setMuted(!muted);
+  };
+  return (
+    <div className="reveal relative mx-auto w-[300px] rounded-[44px] border border-white/10 bg-neutral-950 p-2.5 shadow-[0_40px_120px_-20px_rgba(0,0,0,.9)] sm:w-[340px]">
+      <video ref={v} className="aspect-[9/16] w-full rounded-[36px] bg-black" src="/rackr/rackr-launch.mp4" poster="/rackr/rackr-launch-poster.jpg" autoPlay muted loop playsInline preload="metadata" onVolumeChange={(e) => setMuted(e.currentTarget.muted)} onClick={toggle} />
+      <button type="button" onClick={toggle} className="absolute right-6 bottom-6 inline-flex items-center gap-2 rounded-full bg-white/90 px-4 py-2 text-[13px] font-semibold text-neutral-900 shadow-lg backdrop-blur transition hover:bg-white">
+        {muted ? <LuVolumeX className="size-4" /> : <LuVolume2 className="size-4" />}{muted ? "Sound on" : "Mute"}
+      </button>
     </div>
   );
 }
