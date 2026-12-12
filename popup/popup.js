@@ -110,6 +110,11 @@
     } catch { err("Couldn't reach this page. Reload it and try again."); }
   }
   form.onsubmit = (e) => { e.preventDefault(); apply(); };
+  // filters update the page as you change them, no extra click needed
+  let liveT = 0;
+  const liveApply = (e) => { if (e.target && /^(kw|q)$/.test(e.target.name || "")) return; clearTimeout(liveT); liveT = setTimeout(apply, e.type === "input" ? 450 : 120); };
+  form.addEventListener("change", liveApply);
+  form.elements.minDisc.addEventListener("input", liveApply); form.elements.maxDisc.addEventListener("input", liveApply);
 
   $("deep").onclick = async () => {
     const f = getForm();
@@ -121,6 +126,7 @@
 
   function setupAsk(s) {
     const host = (s.site || "").toLowerCase();
+    if (/(^|\.)skyscanner\./.test(host)) s.flights = true;
     const kind = s.flights ? "flights" : /booking|airbnb|agoda|oyo|expedia|hotels|trivago|makemytrip|goibibo|cleartrip/.test(host) ? "stays" : /zomato|swiggy|ubereats|doordash|deliveroo|zepto|blinkit|instamart|bigbasket/.test(host) ? "food" : "shop";
     const EX = {
       flights: ["india to china, cheapest", "delhi to goa weekend trip", "mumbai to europe in may, 2 adults"],

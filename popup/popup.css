@@ -85,7 +85,7 @@ h1{font-size:20px}
 .cardHead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:-2px}.cardHead b{font-size:14px}.cardHead span{font-size:12px;color:var(--mute)}
 .card details{background:var(--bg)}
 .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:3px;border-radius:11px;background:var(--soft)}
-.seg label{flex-direction:row;margin:0;cursor:pointer}.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{position:relative;flex-direction:row;margin:0;cursor:pointer}.seg input{position:absolute;opacity:0;pointer-events:none;width:1px!important;height:1px!important;left:0;top:0}
 .seg span{display:block!important;width:100%;margin:0!important;text-align:center;padding:6px 0;border-radius:8px;font-size:12.5px!important;font-weight:600!important;color:var(--mute)!important}
 .seg input:checked+span{background:var(--card);color:var(--ink)!important;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .seg input:focus-visible+span{outline:2px solid var(--blue)}
