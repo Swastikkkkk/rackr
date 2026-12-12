@@ -116,6 +116,22 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
 .mlegs{display:flex;flex-direction:column;gap:3px;margin-top:6px}.mlegs p{font-size:12px;color:#d1d1d6;line-height:1.4}.pickc.live small{color:#7ee2a0}
 .flg{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.flg i{font-style:normal;font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;background:#ececf0;color:#3a3a3c}.flg i.warn{background:#fff4e5;color:#8a4b00}.flg i.bad{background:#fdecea;color:#b3261e}
 .pdet{margin-top:8px;display:flex;flex-direction:column;gap:3px}.pdet p{font-size:12px;color:#d1d1d6;line-height:1.4}.pdet p.src{color:#a1a1a6;font-size:11.5px}.pdet p.alt{color:#7ee2a0;font-size:11.5px}.pickc .flg i{background:#3a3a3c;color:#f5f5f7}.pickc .flg i.warn{background:#5a3d10;color:#ffd79a}.pickc .flg i.bad{background:#5c1d18;color:#ffb4ab}
+.itc{display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:20px;background:#fff;border:1px solid #e3e3e8;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.04)}
+.ith{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.ith small{display:block;font-size:11px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:#86868b}.itc.live .ith small{color:#1a7f37}.ith .pl b{display:block;font-size:18px;letter-spacing:-.01em;margin-top:2px}.ith .pl span{font-size:12.5px;color:#6e6e73}.ith strong{display:block;font-size:26px;letter-spacing:-.02em;text-align:right}.ith .pr2 em{display:block;font-style:normal;font-size:11.5px;color:#86868b;text-align:right}
+.itb{display:flex;flex-direction:column;gap:10px}.itsk{padding:14px;border-radius:14px;background:#f5f5f7;font-size:13px;color:#6e6e73}
+.leg{padding:12px 14px;border-radius:14px;background:#f7f7f9}.lgh{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#6e6e73;margin-bottom:8px}.lgh b{color:#1d1d1f;font-weight:600}
+.tl{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px}.tp b{display:block;font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1.1}.tp b sup{font-size:10px;font-weight:700;color:#b3261e;margin-left:2px}.tp span{font-size:12px;font-weight:600;color:#6e6e73}.tp.r{text-align:right}
+.ln{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}.ln small{font-size:11px;color:#6e6e73;white-space:nowrap}.ln .lt{font-weight:600;color:#1d1d1f}
+.bar{position:relative;display:block;width:100%;height:2px;background:#c7c7cc;border-radius:2px}.bar::before,.bar::after{content:"";position:absolute;top:-3px;width:8px;height:8px;border-radius:50%;background:#1d1d1f}.bar::before{left:-2px}.bar::after{right:-2px}.bar u{position:absolute;top:-3px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#fff;border:2px solid #86868b;box-sizing:border-box}
+.steps{margin-top:10px}.steps summary{cursor:pointer;font-size:12px;font-weight:600;color:#0a66d8;list-style:none}.steps summary::-webkit-details-marker{display:none}.steps summary::after{content:" ▾"}.steps[open] summary::after{content:" ▴"}
+.steps ol{list-style:none;margin:10px 0 0;padding:0;position:relative}.steps li{display:grid;grid-template-columns:44px 1fr;gap:10px;position:relative;padding:3px 0}.steps time{font-size:13px;font-weight:700;text-align:right}.steps li div{position:relative;padding-left:16px;border-left:2px solid #d1d1d6}.steps li b{display:block;font-size:13px;font-weight:600}.steps li span{display:block;font-size:11.5px;color:#86868b}
+.steps li.pt div::before{content:"";position:absolute;left:-6px;top:4px;width:10px;height:10px;border-radius:50%;background:#1d1d1f}.steps li.fly div{border-left-style:solid;border-left-color:#1d1d1f;padding-top:4px;padding-bottom:6px}.steps li.fly b{font-weight:500;color:#3a3a3c}
+.steps li.lay div{border-left:2px dashed #c7c7cc;margin:2px 0;padding:6px 0 6px 16px}.steps li.lay b{display:inline-block;font-size:12px;padding:3px 9px;border-radius:8px;background:#ececf0}.steps li.lay.bad b{background:#fdecea;color:#b3261e}
+.itm{display:flex;flex-wrap:wrap;gap:6px}.itm span{font-size:11.5px;color:#6e6e73;padding:3px 8px;border-radius:7px;background:#f5f5f7}.itm span.ok{background:#e3f6e8;color:#1a7f37}
+.italt{padding:10px 12px;border-radius:12px;background:#eef6ff}.italt b{display:block;font-size:12.5px;color:#0a58ca}.italt span{font-size:11.5px;color:#3a3a3c}
+.itc .cta{display:flex;align-items:center;justify-content:center;gap:6px;padding:12px;border-radius:14px;background:#1d1d1f;color:#fff;text-decoration:none;font-size:14.5px;font-weight:600}.itc .cta:hover{background:#000}.itc .cta svg{width:14px;height:14px}
+.rmini{display:flex!important;flex-direction:column;gap:1px}.rmini span{display:block;font-size:12px;color:#6e6e73}
+.vmore summary{cursor:pointer;font-size:13px;font-weight:600;color:#0a66d8;list-style:none;padding:2px 0}.vmore summary::-webkit-details-marker{display:none}.vmore summary::after{content:" ▾"}.vmore[open] summary::after{content:" ▴"}.vmore[open]{display:flex;flex-direction:column;gap:10px}
 .fl .sec{color:#1d1d1f;font-size:13px;margin:6px 2px -6px}
 .pickc{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px 14px;padding:16px 18px 14px;border-radius:18px;background:#1d1d1f;color:#fff;text-decoration:none;transition:transform .15s}.pickc:hover{transform:translateY(-1px)}
 .pickc .pl{min-width:0}.pickc b{font-size:17px;letter-spacing:-.01em}.pickc .pl span{display:block;margin-top:2px}
@@ -1027,7 +1043,8 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
           const night = new Date(a.arrival).getHours() < 6 || new Date(b.departure).getHours() < 6 || new Date(b.departure).getDate() !== new Date(a.arrival).getDate();
           stops.push({ code: a.destination.displayCode, city: (a.destination.parent && a.destination.parent.name) || a.destination.name, cc: a.destination.countryId, mins, changeAirport: a.destination.displayCode !== b.origin.displayCode, night });
         }
-        return { from: l.origin.displayCode, to: l.destination.displayCode, toCc: seg.length ? seg[seg.length - 1].destination.countryId : null, dep: l.departure, arr: l.arrival, days: l.timeDeltaInDays || 0, mins: l.durationInMinutes, stops, flights: seg.map((g) => `${(g.marketingCarrier && g.marketingCarrier.displayCode) || ""} ${g.flightNumber || ""}`.trim()), carriers: [...new Set(seg.map((g) => g.marketingCarrier && g.marketingCarrier.name).filter(Boolean))] };
+        const segs = seg.map((g) => ({ from: g.origin.displayCode, fromCity: (g.origin.parent && g.origin.parent.name) || g.origin.name, fromAirport: g.origin.name, to: g.destination.displayCode, toCity: (g.destination.parent && g.destination.parent.name) || g.destination.name, toAirport: g.destination.name, dep: g.departure, arr: g.arrival, mins: g.durationInMinutes, flight: `${(g.marketingCarrier && g.marketingCarrier.displayCode) || ""} ${g.flightNumber || ""}`.trim(), carrier: g.marketingCarrier && g.marketingCarrier.name, op: g.operatingCarrier && g.marketingCarrier && g.operatingCarrier.name !== g.marketingCarrier.name ? g.operatingCarrier.name : "" }));
+        return { segs, fromCity: segs[0] ? segs[0].fromCity : l.origin.city, toCity: segs.length ? segs[segs.length - 1].toCity : l.destination.city, from: l.origin.displayCode, to: l.destination.displayCode, toCc: seg.length ? seg[seg.length - 1].destination.countryId : null, dep: l.departure, arr: l.arrival, days: l.timeDeltaInDays || 0, mins: l.durationInMinutes, stops, flights: seg.map((g) => `${(g.marketingCarrier && g.marketingCarrier.displayCode) || ""} ${g.flightNumber || ""}`.trim()), carriers: [...new Set(seg.map((g) => g.marketingCarrier && g.marketingCarrier.name).filter(Boolean))] };
       });
       const po = (x.pricingOptions || [])[0];
       const agent = po && po.agentIds && agents[po.agentIds[0]];
@@ -1525,9 +1542,9 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     if (r.best[0]) {
       // the answer first: the single cheapest date, bookable in one tap
       const b0 = r.best[0];
-      const pick = document.createElement("a");
-      pick.className = "pickc"; pick.target = "_blank"; pick.rel = "noopener"; pick.dataset.pick = "1";
-      pick.innerHTML = '<div class="pl"><small></small><b></b><span></span></div><div class="pr2"><strong></strong><em></em></div><i class="cta">Book on Skyscanner<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3l5 5-5 5"/></svg></i>';
+      const pick = document.createElement("div");
+      pick.className = "itc"; pick.dataset.pick = "1";
+      pick.innerHTML = '<div class="ith"><div class="pl"><small></small><b></b><span></span></div><div class="pr2"><strong></strong><em></em></div></div><div class="itb"></div><a class="cta" target="_blank" rel="noopener">Book on Skyscanner<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3l5 5-5 5"/></svg></a>';
       fillPick(r, pick, b0, cur, multi, npax);
       wrap.appendChild(pick);
 
@@ -1538,6 +1555,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       acts.querySelector(".g").href = cmp.google; if (cmp.mmt) acts.querySelector(".m").href = cmp.mmt; else acts.querySelector(".m").remove();
       const wb = acts.querySelector(".w");
       wb.onclick = async () => {
+        if (r._verifying) { wb.disabled = true; wb.lastChild.nodeValue = "Waiting for the live price…"; for (let i = 0; i < 60 && r._verifying; i++) await new Promise((res) => setTimeout(res, 500)); }
         const top = r.best.filter((d) => d.live).sort((a, b) => a.live - b.live)[0] || b0;
         const rtw = top.route || { from: r.from, to: r.to };
         const mk = `${top.date.getFullYear()}-${String(top.date.getMonth() + 1).padStart(2, "0")}`;
@@ -1686,7 +1704,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       wrap.appendChild(thin);
     }
     grid.appendChild(wrap);
-    gsap.from(grid.querySelectorAll(".pickc, .city, .row, .months button"), { opacity: 0, y: 8, stagger: { amount: 0.35 }, duration: 0.35, ease: "power2.out" });
+    gsap.from(grid.querySelectorAll(".itc, .city, .row, .months button"), { opacity: 0, y: 8, stagger: { amount: 0.35 }, duration: 0.35, ease: "power2.out" });
     rememberLater("flights", r);
   }
 
@@ -1851,6 +1869,12 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
       sheet.appendChild(p);
       go.hidden = true;
     };
+    // keep the answer visible (status, apply-by, warnings); fold links, forms and documents
+    const more = document.createElement("details"); more.className = "vmore";
+    const ms = document.createElement("summary"); ms.textContent = "Official links, arrival forms and documents"; more.appendChild(ms);
+    [box.querySelector(".vn"), box.querySelector(".vl"), box.querySelector(".vb"), box.querySelector(".vd"), box.querySelector(".vgo"), box.querySelector(".vt")].filter(Boolean).forEach((x) => more.appendChild(x));
+    box.querySelector(".vf").before(more);
+    box.querySelector(".vgo").addEventListener("click", () => { more.open = true; });
     box.querySelector(".vf").textContent = "Rules change often. Confirm on the official site before you book or fly. Rackr links only government sites, never paid agents.";
     return box;
   }
@@ -1895,19 +1919,27 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     const head = document.createElement("div"); head.className = "route"; head.textContent = x.openJaw ? `${names[0]} → ${names[1]} · ${x.results[1].from.name} → ${names[2]}` : names.join(" → ");
     wrap.appendChild(head);
     const npax = (x.intent.adults || 1) + (x.intent.children || 0) + (x.intent.infants || 0);
+    const lineOf = (combo) => combo.path.map((d, i) => { const rt = d.route || { from: x.results[i].from, to: x.results[i].to }; const nights = i < combo.path.length - 1 ? Math.round((combo.path[i + 1].date - d.date) / 864e5) : 0; return { d, rt, nights }; });
     const card = (combo, idx) => {
-      const a = document.createElement("a"); a.className = idx === 0 ? "pickc mc" : "row mcr"; a.href = FLY.multiLink(x, combo); a.target = "_blank"; a.rel = "noopener";
       if (idx === 0) {
-        a.innerHTML = '<div class="pl"><small>Cheapest combination</small><b></b><div class="mlegs"></div></div><div class="pr2"><strong></strong><em></em></div><i class="cta">Book this trip on Skyscanner<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3l5 5-5 5"/></svg></i>';
-        a.querySelector("b").textContent = `${f2(combo.path[0].date)} → ${f2(combo.path[combo.path.length - 1].date)}`;
-      } else a.innerHTML = '<span class="n"></span><div><b></b><span></span></div><div class="p"><em></em></div>';
-      const ml = a.querySelector(".mlegs") || a.querySelector(":scope > div > span");
-      const lines = combo.path.map((d, i) => { const rt = d.route || { from: x.results[i].from, to: x.results[i].to }; const nights = i < combo.path.length - 1 ? Math.round((combo.path[i + 1].date - d.date) / 864e5) : 0; return `${f2(d.date)}  ${rt.from.name} → ${rt.to.name} · ${airlineName(d.airline)} · ${d.direct ? "Direct" : "1+ stops"} · about ${cur(d.price)}${nights ? ` · ${nights} nights there` : ""}`; });
-      if (idx === 0) lines.forEach((t) => { const p = document.createElement("p"); p.textContent = t; ml.appendChild(p); });
-      else { a.querySelector(".n").textContent = idx + 1; a.querySelector("b").textContent = `${f2(combo.path[0].date)} → ${f2(combo.path[combo.path.length - 1].date)}`; ml.textContent = lines.join("\n"); ml.style.whiteSpace = "pre-line"; }
-      const price = a.querySelector("strong") || a.querySelector(".p");
-      if (idx === 0) { price.textContent = cur(combo.cost); a.querySelector(".pr2 em").textContent = `about, per person${npax > 1 ? ` · ${cur(combo.cost * npax)} total` : ""}`; }
-      else { price.prepend(cur(combo.cost)); price.querySelector("em").textContent = "sum of one-ways"; }
+        const a = document.createElement("div"); a.className = "itc";
+        a.innerHTML = '<div class="ith"><div class="pl"><small>Cheapest combination</small><b></b><span></span></div><div class="pr2"><strong></strong><em></em></div></div><div class="itb"></div><a class="cta" target="_blank" rel="noopener">Book this trip on Skyscanner<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3l5 5-5 5"/></svg></a>';
+        a.querySelector(".cta").href = FLY.multiLink(x, combo);
+        a.querySelector(".pl b").textContent = `${f2(combo.path[0].date)} → ${f2(combo.path[combo.path.length - 1].date)}`;
+        a.querySelector(".pl span").textContent = `${combo.path.length} flights · ${Math.round((combo.path[combo.path.length - 1].date - combo.path[0].date) / 864e5)} days`;
+        a.querySelector("strong").textContent = cur(combo.cost);
+        a.querySelector(".pr2 em").textContent = `about, per person${npax > 1 ? ` · ${cur(combo.cost * npax)} total` : ""}`;
+        const body = a.querySelector(".itb");
+        lineOf(combo).forEach(({ d, rt, nights }, i) => { const sk = document.createElement("div"); sk.className = "leg"; sk.innerHTML = '<div class="lgh"><b></b><span></span></div><div class="itsk"></div>'; sk.querySelector("b").textContent = `Flight ${i + 1} · ${f2(d.date)}`; sk.querySelector(".lgh span").textContent = `${rt.from.name} → ${rt.to.name}`; sk.querySelector(".itsk").textContent = `${airlineName(d.airline)} · ${d.direct ? "Direct" : "1+ stops"} · about ${cur(d.price)}${nights ? ` · then ${nights} nights in ${rt.to.name}` : ""}`; body.appendChild(sk); });
+        return a;
+      }
+      const a = document.createElement("a"); a.className = "row mcr"; a.href = FLY.multiLink(x, combo); a.target = "_blank"; a.rel = "noopener";
+      a.innerHTML = '<span class="n"></span><div><b></b><span></span></div><div class="p"><em></em></div>';
+      a.querySelector(".n").textContent = idx + 1;
+      a.querySelector("b").textContent = `${f2(combo.path[0].date)} → ${f2(combo.path[combo.path.length - 1].date)}`;
+      const ml = a.querySelector(":scope > div > span"); ml.className = "rmini";
+      lineOf(combo).forEach(({ d, rt }) => { const sp = document.createElement("span"); sp.textContent = `${f2(d.date)} ${rt.from.name} → ${rt.to.name} · ${airlineName(d.airline)} · about ${cur(d.price)}`; ml.appendChild(sp); });
+      a.querySelector(".p").prepend(cur(combo.cost)); a.querySelector(".p em").textContent = "sum of one-ways";
       return a;
     };
     const top = card(x.combos[0], 0); wrap.appendChild(top);
@@ -1934,9 +1966,9 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         top.querySelector(".pr2 em").textContent = `per person, one ticket${npax > 1 ? ` · ${cur(res.price * npax)} total` : ""}`;
         top.querySelector("small").textContent = "Cheapest combination · live price";
         top.classList.add("live");
-        const ml = top.querySelector(".mlegs"); ml.innerHTML = "";
-        res.itin.legs.forEach((l) => { const p = document.createElement("p"); p.textContent = legLine(l); ml.appendChild(p); });
-        const fl = document.createElement("div"); fl.className = "flg"; FLY.flags(res.itin).forEach((f) => { const c = document.createElement("i"); c.className = f.bad ? "bad" : f.warn ? "warn" : ""; c.textContent = f.t; if (f.note) c.title = f.note; fl.appendChild(c); }); if (fl.children.length) ml.appendChild(fl);
+        const body = top.querySelector(".itb"); body.replaceChildren();
+        res.itin.legs.forEach((l, i) => body.appendChild(renderLeg(l, `Flight ${i + 1}`)));
+        const fl = document.createElement("div"); fl.className = "flg"; FLY.flags(res.itin).forEach((f) => { const c = document.createElement("i"); c.className = f.bad ? "bad" : f.warn ? "warn" : ""; c.textContent = f.t; if (f.note) c.title = f.note; fl.appendChild(c); }); if (fl.children.length) body.appendChild(fl);
         const diff = res.price - x.combos[0].cost;
         note0.textContent = diff > 0 ? `As one ticket it's ${cur(res.price)}, ${cur(diff)} more than booking each leg separately (${cur(x.combos[0].cost)}). Separate tickets are cheaper but give no protection if one flight is late.` : `As one ticket it's ${cur(res.price)}, ${cur(-diff)} less than separate one-ways. Cheapest of ${res.sites || "many"} booking sites${res.itin.agent ? `, via ${res.itin.agent}` : ""}.`;
         progress(`Multi-city trip, live: ${cur(res.price)} per person`, 1);
@@ -1962,8 +1994,9 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     if (d.live) a.querySelector(".p").firstChild.nodeValue = cur(d.live);
     if (d.itin) {
       const sub = a.querySelector(":scope > div > span");
-      sub.textContent = d.itin.legs.map((l, i) => (d.itin.legs.length > 1 ? (i ? "Back " : "Out ") : "") + legLine(l)).join("\n");
-      sub.style.whiteSpace = "pre-line";
+      sub.replaceChildren();
+      sub.className = "rmini";
+      d.itin.legs.forEach((l) => { const ln = document.createElement("span"); ln.textContent = `${hhmm(l.dep)} ${l.from} → ${hhmm(l.arr)}${l.days ? `+${l.days}` : ""} ${l.to} · ${hm(l.mins)} · ${l.stops.length ? `${l.stops.length} stop ${l.stops.map((x) => x.code).join(", ")}` : "Direct"} · ${l.carriers.join(", ")}`; sub.appendChild(ln); });
       let fl = a.querySelector(".flg");
       if (!fl) { fl = document.createElement("div"); fl.className = "flg"; sub.after(fl); }
       fl.innerHTML = "";
@@ -1976,29 +2009,68 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     const stops = l.stops.length ? `${l.stops.length} stop${l.stops.length > 1 ? "s" : ""} ${l.stops.map((x) => `${x.code} ${hm(x.mins)}`).join(", ")}` : "Direct";
     return `${hhmm(l.dep)} → ${hhmm(l.arr)}${l.days ? ` (+${l.days})` : ""} · ${hm(l.mins)} · ${stops} · ${l.flights.join(", ")}`;
   }
+  // one leg as an itinerary: times, airports, a line with the stops, and the step-by-step details
+  function renderLeg(l, label) {
+    const el = document.createElement("div"); el.className = "leg";
+    const day = new Date(l.dep).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+    el.innerHTML = '<div class="lgh"><b></b><span></span></div><div class="tl"><div class="tp"><b></b><span></span></div><div class="ln"><small class="lt"></small><i class="bar"></i><small class="lb"></small></div><div class="tp r"><b></b><span></span></div></div>';
+    el.querySelector(".lgh b").textContent = (label ? label + " · " : "") + day;
+    el.querySelector(".lgh span").textContent = `${l.fromCity} → ${l.toCity}`;
+    const [a, z] = el.querySelectorAll(".tp");
+    a.querySelector("b").textContent = hhmm(l.dep); a.querySelector("span").textContent = l.from;
+    z.querySelector("b").textContent = hhmm(l.arr); z.querySelector("span").textContent = l.to;
+    if (l.days) { const sup = document.createElement("sup"); sup.textContent = `+${l.days}`; z.querySelector("b").appendChild(sup); }
+    el.querySelector(".lt").textContent = hm(l.mins);
+    el.querySelector(".lb").textContent = l.stops.length ? `${l.stops.length} stop${l.stops.length > 1 ? "s" : ""} · ${l.stops.map((x) => x.code).join(", ")}` : "Direct";
+    const bar = el.querySelector(".bar");
+    // dots placed by when each stop happens in the journey
+    const t0 = new Date(l.dep).getTime(), span = Math.max(1, new Date(l.arr).getTime() - t0 + (l.days ? 0 : 0));
+    (l.segs || []).slice(0, -1).forEach((g, i) => { const dot = document.createElement("u"); const at = (new Date(g.arr).getTime() - t0) / (l.mins * 60000 || span); dot.style.left = `${Math.min(92, Math.max(8, at * 100))}%`; dot.title = `${l.stops[i] ? l.stops[i].city + ", " + hm(l.stops[i].mins) : ""}`; bar.appendChild(dot); });
+    if (l.segs && l.segs.length) {
+      const det = document.createElement("details"); det.className = "steps";
+      const sum = document.createElement("summary"); sum.textContent = `Flight details · ${[...new Set(l.segs.map((g) => g.carrier).filter(Boolean))].join(", ")}`; det.appendChild(sum);
+      const ol = document.createElement("ol");
+      const add = (cls, time, main, sub) => { const li = document.createElement("li"); li.className = cls; li.innerHTML = "<time></time><div><b></b><span></span></div>"; li.querySelector("time").textContent = time; li.querySelector("b").textContent = main; li.querySelector("span").textContent = sub || ""; ol.appendChild(li); return li; };
+      l.segs.forEach((g, i) => {
+        add("pt", hhmm(g.dep), `${g.fromCity} (${g.from})`, g.fromAirport);
+        add("fly", "", `${g.flight} · ${g.carrier || ""}`, `${hm(g.mins)}${g.op ? ` · operated by ${g.op}` : ""}`);
+        add("pt", hhmm(g.arr), `${g.toCity} (${g.to})`, g.toAirport);
+        const st = l.stops[i];
+        if (st) { const li = add("lay" + (st.mins >= 360 || st.changeAirport ? " bad" : ""), "", `${hm(st.mins)} layover in ${st.city}`, [st.changeAirport ? "change airports" : "", st.night ? "overnight" : ""].filter(Boolean).join(" · ")); li.dataset.m = st.mins; }
+      });
+      det.appendChild(ol); el.appendChild(det);
+    }
+    return el;
+  }
   function fillPick(r, pk, d, cur, multi, npax) {
     const rt = d.route || { from: r.from, to: r.to };
-    const dates = d.ret ? `${d.date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} → ${d.ret.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}` : d.date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+    const f1 = (x) => x.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
     const price = d.live || d.price;
-    pk.href = FLY.link(r, d);
-    pk.querySelector("small").textContent = d.live ? "Cheapest date · live price" : d.checking ? "Cheapest date · checking live price…" : "Cheapest date · recent price";
-    pk.querySelector("b").textContent = multi ? `${rt.from.name} → ${rt.to.name}` : dates;
-    pk.querySelector(".pl span").textContent = [multi ? dates : "", airlineName(d.airline), d.direct ? "Direct" : "1+ stops"].filter(Boolean).join(" · ");
+    const cta = pk.querySelector(".cta"); if (cta) cta.href = FLY.link(r, d);
+    pk.querySelector("small").textContent = d.live ? "Cheapest date · live price" : d.checking ? "Cheapest date · checking the live price…" : "Cheapest date · recent price";
+    pk.querySelector(".pl b").textContent = d.ret ? `${f1(d.date)} → ${f1(d.ret)}` : d.date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+    pk.querySelector(".pl span").textContent = [multi ? `${rt.from.name} → ${rt.to.name}` : "", d.ret ? `${Math.round((d.ret - d.date) / 864e5)} nights` : "", d.itin ? "" : airlineName(d.airline)].filter(Boolean).join(" · ");
     pk.querySelector("strong").textContent = cur(price);
     pk.querySelector(".pr2 em").textContent = npax > 1 ? `per person · ${cur(price * npax)} total` : "per person";
     pk.classList.toggle("live", !!d.live);
-    let det = pk.querySelector(".pdet");
-    if (!det) { det = document.createElement("div"); det.className = "pdet"; pk.querySelector(".pl").appendChild(det); }
-    det.innerHTML = "";
-    if (d.itin) {
-      d.itin.legs.forEach((l, i) => { const p = document.createElement("p"); p.textContent = (d.itin.legs.length > 1 ? (i ? "Back: " : "Out: ") : "") + legLine(l); det.appendChild(p); });
-      const fl = document.createElement("div"); fl.className = "flg";
-      FLY.flags(d.itin).forEach((f) => { const c = document.createElement("i"); c.className = f.bad ? "bad" : f.warn ? "warn" : ""; c.textContent = f.t; if (f.note) c.title = f.note; fl.appendChild(c); });
-      if (fl.children.length) det.appendChild(fl);
-      const src = document.createElement("p"); src.className = "src";
-      src.textContent = [d.sites ? `Cheapest of ${d.sites} booking sites` : "", d.itin.agent ? `via ${d.itin.agent}` : "", d.itin.refundable ? "refundable" : "non-refundable", "check baggage on the booking page"].filter(Boolean).join(" · ");
-      det.appendChild(src);
-      if (d.alt) { const a = document.createElement("p"); a.className = "alt"; a.textContent = `Faster option: ${hm(d.alt.saves)} shorter for ${cur(d.alt.price - (d.live || d.price))} more (${d.alt.itin.legs.map(legLine).join(" / ")})`; det.appendChild(a); }
+    const body = pk.querySelector(".itb"); body.replaceChildren();
+    if (!d.itin) {
+      const sk = document.createElement("div"); sk.className = "itsk";
+      sk.textContent = d.checking ? "Getting flight times, layovers and the live price…" : `${airlineName(d.airline)} · ${d.direct ? "Direct" : "1+ stops"} · times show after the live check`;
+      body.appendChild(sk); return;
+    }
+    d.itin.legs.forEach((l, i) => body.appendChild(renderLeg(l, d.itin.legs.length > 1 ? (i ? "Return" : "Outbound") : "")));
+    const flags = FLY.flags(d.itin);
+    if (flags.length) { const fl = document.createElement("div"); fl.className = "flg"; flags.forEach((f) => { const c = document.createElement("i"); c.className = f.bad ? "bad" : f.warn ? "warn" : ""; c.textContent = f.t; if (f.note) c.title = f.note; fl.appendChild(c); }); body.appendChild(fl); }
+    const meta = document.createElement("div"); meta.className = "itm";
+    [[d.sites ? `Cheapest of ${d.sites} sites` : "", ""], [d.itin.agent ? `via ${d.itin.agent}` : "", ""], [d.itin.refundable ? "Refundable" : "Non-refundable", d.itin.refundable ? "ok" : ""], ["Check baggage when booking", ""]].filter((x) => x[0]).forEach(([t, c]) => { const sp = document.createElement("span"); sp.textContent = t; if (c) sp.className = c; meta.appendChild(sp); });
+    body.appendChild(meta);
+    if (d.alt) {
+      const a = document.createElement("div"); a.className = "italt";
+      a.innerHTML = "<b></b><span></span>";
+      a.querySelector("b").textContent = `Faster: ${hm(d.alt.saves)} shorter for ${cur(d.alt.price - price)} more`;
+      a.querySelector("span").textContent = d.alt.itin.legs.map((l) => `${hhmm(l.dep)} → ${hhmm(l.arr)}${l.days ? ` (+${l.days})` : ""} · ${hm(l.mins)} · ${l.stops.length ? l.stops.map((x) => x.code).join(", ") : "direct"} · ${l.carriers.join(", ")}`).join(" / ");
+      body.appendChild(a);
     }
   }
 
