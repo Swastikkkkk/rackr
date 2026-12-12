@@ -1395,7 +1395,8 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     el.when.value = it.dates ? (consecutive ? "range" : "days") : it.monthSet ? "month" : "flex"; el.d0.value = d0; el.d1.value = d1;
     const drawChips = () => {
       const box = f.querySelector(".chips2");
-      box.innerHTML = days.length ? "" : '<span class="none">No days yet, add one below</span>';
+      box.replaceChildren();
+      if (!days.length) { const n = document.createElement("span"); n.className = "none"; n.textContent = "No days yet, add one below"; box.appendChild(n); }
       days.sort().forEach((d) => {
         const c = document.createElement("span"); c.className = "dchip";
         c.textContent = new Date(d + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
@@ -2032,14 +2033,19 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
   const host = document.createElement("div");
   host.id = "rackr-root";
   const root = host.attachShadow({ mode: "open" });
-  root.innerHTML = `<style>${CSS}</style>
+  {
+    // built from Rackr's own fixed markup (no page or user text)
+    const st = document.createElement("style"); st.textContent = CSS;
+    const doc = new DOMParser().parseFromString(`<body>
     <aside class="sheet" hidden role="dialog" aria-label="Rackr results">
       <header><div><h1>Rackr</h1><p class="sub"></p></div><div class="nav"><button class="icon back" aria-label="Back" title="Back" disabled>${LEFT}</button><button class="icon fwd" aria-label="Forward" title="Forward" disabled>${RIGHT}</button><button class="icon close" aria-label="Close">${X}</button></div></header>
       <form class="ask"><button type="button" class="mic" aria-label="Speak">${MIC}</button><input name="q" autocomplete="off" placeholder="Ask, e.g. cheapest flight Delhi to Goa this year"><button class="go" aria-label="Search">${ARROW}</button></form>
       <div class="status"><span class="txt"></span><i class="bar"><em></em></i><button class="stop" hidden>Stop</button></div>
       <div class="agent"></div>
       <div class="grid"></div>
-    </aside>`;
+    </aside></body>`, "text/html");
+    root.append(st, ...doc.body.childNodes);
+  }
   document.documentElement.appendChild(host);
   const $ = (s) => root.querySelector(s);
   const sheet = $(".sheet");

@@ -4,12 +4,17 @@
 <h1>Rackr privacy</h1><small>Last updated 12 December 2026</small>
 <p>Rackr is a browser extension that runs on the page you open it on. There is no account and no analytics, and nothing is sold or shared for advertising.</p>
 <h2>What stays on your computer</h2>
-<p>Your filter presets, settings, recent searches and price watches are saved in your browser's extension storage. They never leave your device.</p>
+<p>Your filter presets, settings, recent searches, price watches, reminders and the trip you prepare a visa form for (dates, airports, flight numbers, and the hotel name and address if you type them) are saved in your browser's extension storage. Rackr never stores your name, passport number, email, phone or payment details: the form helper skips those fields and you type them yourself.</p>
+<p><b>Sync.</b> If you're signed in to your browser, your price watches and current trip are copied to your other computers through the browser's own sync (Google or Microsoft). Rackr has no server of its own for this.</p>
 <h2>What Rackr sends, and where</h2>
 <p><b>Skyscanner.</b> Flight searches are made from your own browser to Skyscanner, the same way the Skyscanner site does it, so Skyscanner's own privacy policy applies to those requests. Price watches re-check Skyscanner every 6 hours from your browser.</p>
 <p><b>AI help (optional).</b> When Rackr can't understand a request on its own, the text you typed and a short summary of the page are sent to Rackr's AI proxy (a Supabase Edge Function), which forwards it to NVIDIA's AI API and returns the answer. The proxy uses a random install ID only to apply a daily usage limit. It does not store your requests. If you add your own AI key in settings, requests go straight to that provider instead.</p>
+<p><b>Visa rules.</b> Once a day Rackr downloads the latest visa rules file from the Rackr website (a static file on GitHub Pages). Nothing about you is sent.</p>
+<p><b>Phone alerts (optional).</b> If you turn them on, price drops and trip reminders are also sent to a random private topic on ntfy.sh, a free notification service, so they reach the ntfy app on your phone. Alerts contain routes, dates and prices only. Anyone who knows the topic name can read them, so keep it private; you can turn this off anytime.</p>
+<p><b>Error reports.</b> When Rackr's code hits a bug, it sends the Rackr version, a short error message and code location, and the site's name (for example "skyscanner.co.in") to a Supabase database so it can be fixed. No search text, page content, URLs or personal data are included, at most 20 a day. Turn it off in Rackr's settings.</p>
+<p><b>Official visa sites.</b> Links open government sites directly. When you press "Fill trip details", Rackr fills fields on that page in your browser; it never submits forms for you.</p>
 <h2>Permissions</h2>
-<p>activeTab and scripting to read and filter the page you open Rackr on; storage for your settings; alarms and notifications for price watches; access to Skyscanner and the AI proxy. Access to other sites is only requested if you use the AI agent across pages.</p>
+<p>activeTab and scripting to read and filter the page you open Rackr on; storage for your settings; alarms and notifications for price watches and trip reminders; access to Skyscanner and the AI proxy. Access to other sites is only requested if you use the AI agent across pages.</p>
 <h2>Contact</h2>
 <p>Questions: <a href="mailto:swastikdutt@gmail.com">swastikdutt@gmail.com</a>. Source code: <a href="https://github.com/Swastikkkkk/rackr">github.com/Swastikkkkk/rackr</a>.</p>
 </main></body></html>

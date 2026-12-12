@@ -2,7 +2,7 @@ import { useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { LuPlaneTakeoff, LuGlobe, LuLanguages, LuListChecks, LuBadgeCheck, LuBellRing, LuTag, LuMic, LuArrowRight, LuGithub, LuDownload } from "react-icons/lu";
+import { LuPlaneTakeoff, LuGlobe, LuLanguages, LuListChecks, LuBadgeCheck, LuBellRing, LuTag, LuMic, LuArrowRight, LuGithub, LuDownload, LuRoute, LuStamp } from "react-icons/lu";
 import { StarsBackground } from "@/components/ui/stars-background";
 import { ShootingStars } from "@/components/ui/shooting-stars";
 import { Spotlight } from "@/components/ui/spotlight-new";
@@ -28,6 +28,8 @@ const PROMPTS = [
   { quote: "chaina from noida", name: "Reads typos, expands Noida to DEL, HDO and Jewar", title: "Skyscanner" },
   { quote: "delhi to europe 2 adults", name: "Ranks 90 cities across Europe", title: "Skyscanner" },
   { quote: "weekend trip bangalore to goa", name: "Leaves Fri or Sat, back in 2 nights", title: "Skyscanner" },
+  { quote: "delhi to bangkok in march, then bali, then back", name: "Cheapest multi-city dates, priced as one ticket", title: "Skyscanner" },
+  { quote: "fly into bangkok and out of phuket", name: "Open-jaw trips", title: "Skyscanner" },
   { quote: "between 60 and 90% off, no kids", name: "Real discount range, even where the site only has buckets", title: "Any store" },
   { quote: "under 1500 with max discount", name: "Sorts by the actual saving", title: "Myntra, Ajio, H&M" },
 ];
@@ -233,14 +235,27 @@ export default function App() {
           <BentoGridItem
             icon={<LuBadgeCheck className="size-5 text-white" />}
             title="Live-checked prices"
-            description="Cached fares can be stale. Rackr opens the top dates on Skyscanner, reads the real price and re-ranks by it."
-            header={<Mini><div className="text-[11px] text-neutral-500">Delhi → Shijiazhuang, 3 to 9 Jan, round trip</div><Row a="Live on Skyscanner" b={N(46270)} hi /><Row a="Cached estimate" b={N(50475)} /><div className="text-[11px] text-neutral-500">Approx prices are labelled. Live ones are bookable now.</div></Mini>}
+            description="Cached fares can be stale. Rackr runs the same live search as Skyscanner's results page, so the price matches what you'll see there."
+            header={<Mini><div className="text-[11px] text-neutral-500">Delhi → Dhaka, 17 Feb, one way</div><Row a="Rackr, live" b={N(7260)} hi /><Row a="Skyscanner's Cheapest tab" b={N(7260)} /><div className="text-[11px] text-neutral-500">Cheapest of 64 booking sites, with layovers and flight numbers.</div></Mini>}
           />
           <BentoGridItem
             icon={<LuBellRing className="size-5 text-white" />}
-            title="Watch and compare"
-            description="Watch a route and get a notification when it drops. Open the same trip on Google Flights or MakeMyTrip in one tap."
-            header={<Mini><div className="flex flex-wrap gap-1.5">{["Google Flights", "MakeMyTrip", "Watch price"].map((x) => <span key={x} className="rounded-full border border-white/15 px-3 py-1 text-[12px] font-semibold text-white">{x}</span>)}</div><div className="text-[11px] text-neutral-500">Checks every 6 hours. Notifies on a 3% drop.</div></Mini>}
+            title="Alerts, even on your phone"
+            description="Watch a route and get told when it really drops: every alert is checked live first. Visa deadlines and arrival-form reminders too, in the browser or on your phone."
+            header={<Mini><div className="flex flex-wrap gap-1.5">{["Price drop", "Apply by 21 Jan", "Fill TDAC now"].map((x) => <span key={x} className="rounded-full border border-white/15 px-3 py-1 text-[12px] font-semibold text-white">{x}</span>)}</div><div className="text-[11px] text-neutral-500">Free phone alerts with the ntfy app. No account.</div></Mini>}
+          />
+          <BentoGridItem
+            className="md:col-span-2"
+            icon={<LuStamp className="size-5 text-white" />}
+            title="Visas sorted, forms filled"
+            description="For every trip abroad: what an Indian passport needs, the official government site only, the free arrival card, an apply-by date and a document list. Then Rackr fills the dates, airports, flight number and hotel on the official form. You add your passport details."
+            header={<Mini><Row a="Thailand" b="Visa-free, 30 days" hi /><Row a="Japan" b="Apply by 21 Jan" /><Row a="Transit via London" b="UK transit visa needed" /></Mini>}
+          />
+          <BentoGridItem
+            icon={<LuRoute className="size-5 text-white" />}
+            title="Multi-city and layovers"
+            description="Delhi to Bangkok, then Bali, then home: Rackr picks the cheapest dates in order. Long layovers, overnight stops and separate tickets are flagged."
+            header={<Mini><Row a="DEL → BKK → DPS → DEL" b={N(41372)} hi /><div className="text-[11px] text-neutral-500">16h layover in Singapore · overnight</div></Mini>}
           />
           <BentoGridItem
             className="md:col-span-3"
@@ -300,7 +315,8 @@ export default function App() {
             ))}
           </ol>
           <div className="mt-10 flex flex-wrap gap-3">
-            <a href={ZIP} className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-[15px] font-semibold text-black transition hover:bg-neutral-200"><LuDownload className="size-4" />Download Rackr</a>
+            <a href={ZIP} className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-[15px] font-semibold text-black transition hover:bg-neutral-200"><LuDownload className="size-4" />Download for Chrome / Edge</a>
+            <a href="/rackr/rackr-firefox.zip" className="inline-flex items-center gap-2 rounded-full border border-white/15 px-6 py-3 text-[15px] font-semibold text-white transition hover:border-white/40"><LuDownload className="size-4" />Firefox</a>
             <a href={REPO} className="inline-flex items-center gap-2 rounded-full border border-white/15 px-6 py-3 text-[15px] font-semibold text-white transition hover:border-white/40"><LuGithub className="size-4" />View source</a>
           </div>
           <p className="mt-6 text-[12.5px] text-neutral-500">Permissions: the tab you open it on, saved presets, and alarms plus notifications for price watches. No account, no tracking.</p>

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Rackr: tell any website what you want",
   "short_name": "Rackr",
-  "version": "1.21.0",
+  "version": "2.0.0",
   "description": "Ask any site in plain words. Cheapest flights from every airport, every city, every day, worldwide. Real sale filters.",
   "action": {
     "default_popup": "popup/popup.html",

@@ -79,7 +79,7 @@
     $("sSale").textContent = s.discounted.toLocaleString();
     $("sMax").textContent = `${s.maxDiscount}%`;
     const max = Math.max(1, ...s.buckets);
-    $("spark").innerHTML = s.buckets.map((n, i) => `<i title="${i * 10}-${i * 10 + 9}%: ${n}" style="height:${Math.max(8, (n / max) * 100)}%"></i>`).join("");
+    $("spark").replaceChildren(...s.buckets.map((n, i) => { const b = document.createElement("i"); b.title = `${i * 10}-${i * 10 + 9}%: ${n}`; b.style.height = `${Math.max(8, (n / max) * 100)}%`; return b; }));
     paintRange();
     $("deep").textContent = s.deep ? "Rescan" : s.canDeep ? "Scan every page of this sale" : "Load more products (auto-scroll)";
     $("site").textContent = `${s.site} · ${s.deep ? "full catalog" : "this page"}`;
