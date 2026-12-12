@@ -1,7 +1,7 @@
 // Rackr agent: reads the page, asks the model for the next step, acts, repeats.
 try { importScripts("config.local.js"); } catch { self.RACKR_DEFAULTS = {}; }
 
-const FILES = ["lib/gsap.min.js", "lib/world-airports.js", "src/engine.js", "src/ask.js", "src/scan.js"];
+const FILES = ["lib/gsap.min.js", "lib/world-airports.js", "lib/visa.js", "src/engine.js", "src/ask.js", "src/scan.js"];
 const MAX_STEPS = 30;
 const runs = new Map(); // tabId -> run state
 

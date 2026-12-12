@@ -29,6 +29,13 @@
     </form>
     <div class="examples" id="examples"></div>
 
+    <section class="vhelp" id="visaHelp" hidden>
+      <div class="vht"><b id="vhTitle">Visa form helper</b><button type="button" id="vhClear" class="lnk">Forget trip</button></div>
+      <p id="vhTrip" class="vhs"></p>
+      <button type="button" id="vhFill" class="primary">Fill trip details on this page</button>
+      <p id="vhNote" class="vhs" hidden></p>
+    </section>
+
     <section class="flyOnly list" id="recentBox" hidden>
       <p class="lh">Recent</p>
       <div id="recent"></div>
@@ -137,6 +144,7 @@
     </details>
   </main>
   <script src="../lib/world-airports.js"></script>
+  <script src="../lib/visa.js"></script>
     <script src="../src/ask.js"></script>
     <script src="../lib/gsap.min.js"></script>
   <script src="../src/engine.js"></script>

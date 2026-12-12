@@ -99,6 +99,17 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
 .card:focus-visible,button:focus-visible{outline:2px solid #0a84ff;outline-offset:2px}
 .srch{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:-6px}.srch span{padding:4px 10px;border-radius:999px;background:#ececf0;font-size:12px;font-weight:600;color:#1d1d1f}.srch span.dflt{background:transparent;border:1px dashed #d1d1d6;color:#86868b;font-weight:500}.srch .edit{margin-left:auto;font-size:12.5px;font-weight:600;color:#0a66d8;padding:4px 2px}.srch .edit:hover{text-decoration:underline}
 .sk{border-radius:16px;background:linear-gradient(90deg,#ececf0 25%,#f5f5f7 50%,#ececf0 75%);background-size:200% 100%;animation:shim 1.3s linear infinite}.sk1{height:34px;width:70%;border-radius:999px}.sk2{height:128px}.sk3{height:58px}@keyframes shim{to{background-position:-200% 0}}
+.visa{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:18px;background:#fff;border:1px solid #e3e3e8}
+.visa .vh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.visa .vh small{display:block;font-size:11px;font-weight:600;color:#86868b;text-transform:uppercase;letter-spacing:.02em}.visa .vh b{font-size:16px;font-weight:700}
+.vs{flex:none;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#ececf0;color:#1d1d1f}.vs[data-s=free],.vs[data-s=voa]{background:#e3f6e8;color:#1a7f37}.vs[data-s=visa]{background:#fdecea;color:#b3261e}.vs[data-s=eta],.vs[data-s=evisa]{background:#e8f0fe;color:#0a58ca}
+.visa .vn{font-size:13px;line-height:1.5;color:#3a3a3c}.vw:empty,.vb:empty,.vl:empty{display:none}.vw p{font-size:13px;line-height:1.45;padding:9px 12px;border-radius:12px;background:#fff4e5;color:#8a4b00}
+.vl,.vb{display:flex;flex-direction:column;gap:6px}.vb small{font-size:12px;font-weight:600;color:#6e6e73;margin-top:2px}
+.va{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid #e3e3e8;color:#1d1d1f;text-decoration:none;font-size:13px;font-weight:600}.va:hover{border-color:#c7c7cc}.va svg{width:14px;height:14px;flex:none}.va.main{background:#1d1d1f;color:#fff;border-color:#1d1d1f}
+.vd summary{cursor:pointer;font-size:13px;font-weight:600;color:#1d1d1f}.vd ul{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:3px;font-size:13px;color:#3a3a3c}
+.vgo{padding:10px;border-radius:12px;background:#ececf0;font-size:14px;font-weight:600}.vgo:hover{background:#e2e2e7}
+.vt{display:flex;flex-direction:column;border-radius:12px;border:1px solid #ececf0;overflow:hidden}.vr{display:grid;grid-template-columns:110px 1fr auto;gap:8px;align-items:center;padding:9px 12px;border-top:1px solid #f0f0f3;font-size:13px}.vr:first-child{border-top:0}.vr span{color:#86868b}.vr b{font-weight:600}.vr button{font-size:12px;font-weight:600;color:#0a66d8;padding:2px 4px}.vt .hint{padding:10px 12px;font-size:12px}
+.visa .vf{font-size:11.5px;color:#86868b;line-height:1.45}
+.vbad{display:inline-block;align-self:flex-start;margin-top:3px;padding:1px 6px;border-radius:6px;font-style:normal;font-size:10.5px;font-weight:600;background:#ececf0;color:#3a3a3c}.vbad[data-s=free],.vbad[data-s=voa]{background:#e3f6e8;color:#1a7f37}.vbad[data-s=visa]{background:#fdecea;color:#b3261e}.vbad[data-s=eta],.vbad[data-s=evisa]{background:#e8f0fe;color:#0a58ca}.city.top .vbad{background:#3a3a3c;color:#fff}
 .fl .sec{color:#1d1d1f;font-size:13px;margin:6px 2px -6px}
 .pickc{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px 14px;padding:16px 18px 14px;border-radius:18px;background:#1d1d1f;color:#fff;text-decoration:none;transition:transform .15s}.pickc:hover{transform:translateY(-1px)}
 .pickc .pl{min-width:0}.pickc b{font-size:17px;letter-spacing:-.01em}.pickc .pl span{display:block;margin-top:2px}
@@ -1412,6 +1423,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         h.textContent = `${c0.city} showed ${cur(c0.price)} recently, but no dates matched it. Tap ${c0.city} below to check its dates.`;
         wrap.appendChild(h);
       }
+      try { const vc = visaCard(r, b0); if (vc) wrap.appendChild(vc); } catch (e) { console.warn("[rackr] visa", e); }
     }
     if (r.cities && r.cities.length > 1) {
       // every destination city in the country, cheapest first; tap one for its own cheapest dates
@@ -1429,6 +1441,8 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         a.querySelector("b").textContent = x.city;
         a.querySelector("strong").textContent = cur(x.price);
         a.querySelector("span").textContent = [x.country, `from ${x.origin.name}`].filter(Boolean).join(" · ");
+        const vr = visaBadge(x.country || (r.to.country && r.to.country.name), r);
+        if (vr) { const vb = document.createElement("em"); vb.className = "vbad"; vb.dataset.s = vr.s; vb.textContent = VSHORT[vr.s]; vb.title = `${vr.name}: ${vr.label} (Indian passport). Confirm on the official site.`; a.querySelector(".t").appendChild(vb); }
         a.querySelector("i").style.setProperty("--w", `${Math.round(100 - ((x.price - lo) / (hi - lo)) * 85)}%`);
         a.title = `${x.origin.name} → ${x.city}: from ${cur(x.price)} (recent fare). Tap for its cheapest dates.`;
         a.addEventListener("click", () => ask(`${x.origin.name} to ${x.city}${r.intent.roundTrip ? ` return ${r.intent.stay} nights` : ""}`, { intent: { ...r.intent, from: x.origin.code, to: x.city, dates: undefined, blocked: undefined, partialOk: undefined, capped: undefined, explore: false, saidAnywhere: false, visaFree: false, scope: "both", aiFilled: [] }, confirmed: true }));
@@ -1537,6 +1551,85 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     rememberLater("flights", r);
   }
 
+  // ---------------- visa: what an Indian passport needs, official links only, and the trip details for the form ----------------
+  const VSHORT = { free: "Visa-free", voa: "Visa on arrival", eta: "Online pass", evisa: "e-Visa", visa: "Visa needed", unknown: "" };
+  function visaBadge(country, r) {
+    const V = globalThis.RackrVisa;
+    if (!V || !country || FLY.culture().market !== "IN") return null;
+    const v = V.rule(country);
+    return v && v.s !== "unknown" ? v : null;
+  }
+  function tripFor(r, d) {
+    const rt = d.route || { from: r.from, to: r.to };
+    const V = globalThis.RackrVisa;
+    const iso = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+    const toCc = V.airportCc(rt.to.code) || V.ccOf(r.to.country && r.to.country.name) || V.ccOf(r.to.name);
+    const fromCc = V.airportCc(rt.from.code) || "IN";
+    const W = globalThis.RackrWorld || { countries: {} };
+    const nights = d.ret ? Math.round((d.ret - d.date) / 86400000) : null;
+    return {
+      toCc, fromCc, country: W.countries[toCc] || r.to.name, fromCountry: W.countries[fromCc] || "",
+      arrive: iso(d.date), leave: d.ret ? iso(d.ret) : null, nights, days: nights != null ? nights + 1 : null,
+      entry: { code: rt.to.code, city: rt.to.name }, exit: d.ret ? { code: rt.to.code, city: rt.to.name } : null, from: { code: rt.from.code, city: rt.from.name },
+      airline: airlineName(d.airline), travellers: (r.intent.adults || 1) + (r.intent.children || 0) + (r.intent.infants || 0), purpose: "Tourism", saved: Date.now(),
+    };
+  }
+  function visaCard(r, d) {
+    const V = globalThis.RackrVisa;
+    if (!V || !d) return null;
+    const t = tripFor(r, d);
+    if (!t.toCc || t.toCc === t.fromCc) return null;
+    const indian = FLY.culture().market === "IN" || t.fromCc === "IN";
+    const v = V.rule(t.toCc, t.arrive);
+    if (!v) return null;
+    const box = document.createElement("div"); box.className = "visa";
+    const fmt = (s) => new Date(s + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    box.innerHTML = '<div class="vh"><div><small></small><b></b></div><span class="vs"></span></div><p class="vn"></p><div class="vw"></div><div class="vl"></div><div class="vb"></div><details class="vd"><summary>Documents to keep ready</summary><ul></ul></details><button type="button" class="vgo">Get my visa form ready</button><div class="vt" hidden></div><p class="vf"></p>';
+    box.querySelector("small").textContent = indian ? `Visa · Indian passport · checked ${v.verified ? V.CHECKED : "Jul 2026"}` : "Visa · depends on your passport";
+    box.querySelector("b").textContent = `Visa for ${v.name}`;
+    const vs = box.querySelector(".vs");
+    if (indian) { vs.textContent = v.label; vs.dataset.s = v.s; } else vs.remove();
+    box.querySelector(".vn").textContent = indian ? v.note : `Rackr's visa rules are for Indian passports. Check what your passport needs on the IATA Travel Centre, then apply only on the official sites below.`;
+    const warn = box.querySelector(".vw");
+    const w = (txt) => { const p = document.createElement("p"); p.textContent = txt; warn.appendChild(p); };
+    if (indian && v.expired) w(`Your trip starts ${fmt(t.arrive)}, after the visa-free period ends. Plan for the visa below unless it gets extended.`);
+    if (indian && v.stay && t.days && t.days > v.stay && v.s !== "visa") w(`Your trip is ${t.days} days, longer than the ${v.stay} days allowed. You'll need a visa or extension for the extra days.`);
+    const links = box.querySelector(".vl");
+    const link = (label, href, cls) => { const a = document.createElement("a"); a.className = cls; a.href = href; a.target = "_blank"; a.rel = "noopener"; a.innerHTML = '<span></span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3l5 5-5 5"/></svg>'; a.firstChild.textContent = label; return a; };
+    const apply = indian ? v.apply : v.apply.concat([["Check your passport's rules (IATA Travel Centre)", V.IATA]]);
+    apply.forEach(([l, u], i) => links.appendChild(link(l, u, i === 0 ? "va main" : "va")));
+    if (!apply.length && indian && v.s === "unknown") links.appendChild(link("Check entry rules (IATA Travel Centre)", V.IATA, "va main"));
+    const bf = box.querySelector(".vb");
+    if (v.before.length) {
+      const h = document.createElement("small"); h.textContent = "Also needed before you fly"; bf.appendChild(h);
+      v.before.forEach(([l, u]) => bf.appendChild(link(l, u, "va")));
+    }
+    const ul = box.querySelector("ul");
+    v.docs.concat(["Flight ticket for " + (t.leave ? `${fmt(t.arrive)} → ${fmt(t.leave)}` : fmt(t.arrive))]).forEach((x) => { const li = document.createElement("li"); li.textContent = x; ul.appendChild(li); });
+    const go = box.querySelector(".vgo"), sheet = box.querySelector(".vt");
+    if (v.s === "free" && !v.before.length && !v.apply.length) go.textContent = "Show my trip details";
+    go.onclick = async () => {
+      // use the cheapest live date if one was found since the card was drawn
+      const top = r.best.filter((x) => x.live).sort((a, b) => a.live - b.live)[0] || d;
+      const trip = { ...tripFor(r, top), visa: { s: v.s, label: v.label, links: v.apply.concat(v.before).map((x) => x[1]) } };
+      try { await chrome.storage.local.set({ visaTrip: trip }); } catch {}
+      sheet.innerHTML = ""; sheet.hidden = false;
+      const rows = [["Arrival date", fmt(trip.arrive)], trip.leave && ["Departure date", fmt(trip.leave)], trip.days && ["Length of stay", `${trip.days} days (${trip.nights} nights)`], ["Port of entry", `${trip.entry.city} airport (${trip.entry.code})`], trip.exit && ["Port of exit", `${trip.exit.city} airport (${trip.exit.code})`], ["Flying from", `${trip.from.city} (${trip.from.code})${trip.fromCountry ? ", " + trip.fromCountry : ""}`], trip.airline && ["Airline", trip.airline], ["Travellers", String(trip.travellers)], ["Purpose of visit", "Tourism"]].filter(Boolean);
+      for (const [k, val] of rows) {
+        const row = document.createElement("div"); row.className = "vr";
+        row.innerHTML = '<span></span><b></b><button type="button">Copy</button>';
+        row.children[0].textContent = k; row.children[1].textContent = val;
+        row.children[2].onclick = async (e) => { try { await navigator.clipboard.writeText(val); e.target.textContent = "Copied"; setTimeout(() => (e.target.textContent = "Copy"), 1200); } catch { e.target.textContent = "Select it"; } };
+        sheet.appendChild(row);
+      }
+      const p = document.createElement("p"); p.className = "hint";
+      p.textContent = "Saved. Open the official form above, then click the Rackr icon on that page and press \"Fill trip details\": Rackr fills the dates, airports, stay length and purpose. You type your own name, passport and payment details. Check the arrival date on your ticket, overnight flights land the next day.";
+      sheet.appendChild(p);
+      go.hidden = true;
+    };
+    box.querySelector(".vf").textContent = "Rules change often. Confirm on the official site before you book or fly. Rackr links only government sites, never paid agents.";
+    return box;
+  }
   // while searching: clear the old answer so it can't be mistaken for the new one
   function showLoading(it) {
     const t = (v) => String(v || "").replace(/\b\w/g, (x) => x.toUpperCase());

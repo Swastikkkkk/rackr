@@ -245,7 +245,12 @@
   "Angola,Barbados,Bhutan,British Virgin Islands,Cook Islands,Dominica,Fiji,Grenada,Haiti,Jamaica,Kazakhstan,Kiribati,Macao,Macau,Malaysia,Mauritius,Micronesia,Montserrat,Nepal,Niue,Philippines,Qatar,Rwanda,Senegal,St. Vincent and the Grenadines,Gambia,The Gambia,Trinidad and Tobago,Vanuatu".split(",").forEach((c) => (VISA[c.toLowerCase()] = "Visa-free"));
   "Burundi,Cambodia,Cape Verde,Comoros,Djibouti,Ethiopia,Guinea-Bissau,Indonesia,Jordan,Laos,Madagascar,Maldives,Marshall Islands,Mongolia,Mozambique,Myanmar,Palau,Samoa,Sierra Leone,Sri Lanka,St. Lucia,Tanzania,Thailand,Timor-Leste,Tuvalu,Zimbabwe".split(",").forEach((c) => (VISA[c.toLowerCase()] = "Visa on arrival"));
   "Kenya,Seychelles,St. Kitts and Nevis".split(",").forEach((c) => (VISA[c.toLowerCase()] = "eTA"));
-  const visaOf = (country) => VISA[String(country || "").toLowerCase().trim()] || null;
+  // "no prior visa" label for an Indian passport (visa-free or visa on arrival); detailed rules live in lib/visa.js
+  const visaOf = (country, date) => {
+    const V = root.RackrVisa;
+    if (V) { const r = V.rule(country, date); if (r && r.s !== "unknown") return r.noPrior ? r.label : null; }
+    return VISA[String(country || "").toLowerCase().trim()] || null;
+  };
   const norm = (s) => String(s || "").toLowerCase().replace(/\b(?:all|every|any|the)?\s*airports?\b|\ball\b/g, " ").replace(/\s+/g, " ").trim();
   // Indian zones first, then any state/province worldwide (California, Bavaria, Ontario...) from the bundled airport list
   const regionOf = (s) => {

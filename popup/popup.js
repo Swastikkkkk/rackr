@@ -220,9 +220,10 @@
       err("Open a shopping site for deals and filters. For flights, ask something like \"delhi to goa in jan\".");
     };
   };
+  visaHelper(tab).catch(() => {});
   if (!tab || !/^https?:/.test(tab.url || "")) return offPage();
   try {
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["lib/gsap.min.js", "lib/world-airports.js", "src/engine.js", "src/ask.js", "src/scan.js"] });
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["lib/gsap.min.js", "lib/world-airports.js", "lib/visa.js", "src/engine.js", "src/ask.js", "src/scan.js"] });
     const s = await send({ type: "scan" });
     if (s?.error) throw new Error(s.error);
     setupAsk(s);
@@ -268,3 +269,93 @@
     }
   }
 })();
+
+
+// ---------- visa form helper: fills trip details (dates, airports, stay, purpose) on a visa or arrival-card form ----------
+async function visaHelper(tab) {
+  const { visaTrip: t } = await chrome.storage.local.get("visaTrip");
+  if (!t || !tab || !/^https?:/.test(tab.url || "") || Date.now() - (t.saved || 0) > 90 * 864e5) return;
+  const host = new URL(tab.url).hostname;
+  if (/skyscanner\./.test(host)) return;
+  const official = (t.visa && t.visa.links || []).some((u) => { try { const h = new URL(u).hostname.replace(/^www\./, ""); return host === h || host.endsWith("." + h); } catch { return false; } });
+  const fmt = (s) => new Date(s + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  const box = document.getElementById("visaHelp");
+  box.hidden = false;
+  if (official) box.classList.add("on");
+  document.getElementById("vhTitle").textContent = official ? `Official ${t.country} form` : `Your ${t.country} trip`;
+  document.getElementById("vhTrip").textContent = `${t.from.city} → ${t.entry.city}, ${fmt(t.arrive)}${t.leave ? ` → ${fmt(t.leave)}` : ""}${t.days ? `, ${t.days} days` : ""}. Rackr fills dates, airports, stay and purpose. You add your name, passport and payment.`;
+  const note = document.getElementById("vhNote");
+  document.getElementById("vhClear").onclick = async () => { await chrome.storage.local.remove("visaTrip"); box.hidden = true; };
+  document.getElementById("vhFill").onclick = async () => {
+    note.hidden = false; note.textContent = "Filling…";
+    try {
+      const res = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: fillVisaForm, args: [t] });
+      const filled = res.flatMap((x) => (x && x.result) || []);
+      note.textContent = filled.length ? `Filled ${filled.length}: ${[...new Set(filled)].join(", ")}. Check them, then add your personal details.` : "Nothing to fill on this page yet. Open the step that asks for travel dates or arrival details, then press it again.";
+    } catch (e) { note.textContent = "Couldn't reach this page. Reload it and try again."; }
+  };
+}
+
+// runs inside the page: matches fields by their label text, never touches identity, passport, contact or payment fields
+function fillVisaForm(t) {
+  const out = [];
+  const SKIP = /passport|document|card|cvv|cvc|password|e-?mail|phone|mobile|name|birth|dob|gender|sex|nationality|address|otp|captcha|occupation|father|mother|spouse|signature|photo|upload|issue|expir|national id|aadhaar|pan\b/i;
+  const text = (el) => {
+    const bits = [el.getAttribute("aria-label"), el.placeholder, el.name, el.id, el.title];
+    if (el.id) { const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`); if (l) bits.push(l.textContent); }
+    const lab = el.closest("label"); if (lab) bits.push(lab.textContent);
+    const by = el.getAttribute("aria-labelledby"); if (by) by.split(/\s+/).forEach((i) => { const n = document.getElementById(i); if (n) bits.push(n.textContent); });
+    // own label first; only look around the field while its container holds no other field
+    if (!bits.slice(5).some(Boolean)) {
+      let p = el.parentElement;
+      for (let i = 0; i < 3 && p && p.querySelectorAll("input:not([type=hidden]),select,textarea").length === 1; i++, p = p.parentElement) bits.push(p.textContent.slice(0, 200));
+      if (!bits.slice(5).some(Boolean)) { let s = el.previousElementSibling; if (s && !s.matches("input,select,textarea")) bits.push(s.textContent.slice(0, 160)); }
+    }
+    return bits.filter(Boolean).join(" ").replace(/\s+/g, " ").toLowerCase();
+  };
+  const pad = (n) => String(n).padStart(2, "0");
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const dateFor = (el, iso) => {
+    const [y, m, d] = iso.split("-");
+    if (el.type === "date") return iso;
+    const ph = `${el.placeholder || ""} ${el.getAttribute("data-format") || ""} ${el.getAttribute("data-date-format") || ""}`.toLowerCase();
+    if (/yyyy[-/.]mm[-/.]dd/.test(ph)) return `${y}${ph.match(/yyyy([-/.])/)[1]}${m}${ph.match(/yyyy[-/.]mm([-/.])/)[1]}${d}`;
+    if (/mm[-/.]dd[-/.]yyyy/.test(ph)) { const s = ph.match(/mm([-/.])/)[1]; return `${m}${s}${d}${s}${y}`; }
+    if (/dd[ -]?mmm[ -]?yyyy|mmm/.test(ph)) return `${d}-${MON[+m - 1]}-${y}`;
+    const s = (ph.match(/dd([-/.])/) || [0, "/"])[1];
+    return `${d}${s}${m}${s}${y}`;
+  };
+  const setVal = (el, v) => {
+    const proto = el.tagName === "SELECT" ? HTMLSelectElement.prototype : el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, "value").set;
+    el.focus(); setter.call(el, v);
+    ["input", "change", "blur"].forEach((e) => el.dispatchEvent(new Event(e, { bubbles: true })));
+    el.style.outline = "2px solid #34c759"; el.style.outlineOffset = "1px";
+  };
+  const pick = (sel, words) => {
+    const opts = [...sel.options];
+    const o = opts.find((x) => words.some((w) => w && x.textContent.toLowerCase().includes(String(w).toLowerCase())));
+    if (o) { setVal(sel, o.value); return true; }
+    return false;
+  };
+  const rules = [
+    ["Arrival date", /arriv(al|ing)? date|date of arrival|date of entry|entry date|intended date|expected date|travel date|check-?in|arrival on/, (el) => el.tagName !== "SELECT" && setVal(el, dateFor(el, t.arrive))],
+    ["Departure date", /depart(ure)? date|date of departure|date of exit|exit date|leav(e|ing)|return date|check-?out/, (el) => t.leave && el.tagName !== "SELECT" && setVal(el, dateFor(el, t.leave))],
+    ["Length of stay", /length of stay|duration|no\.? of days|number of days|days of stay|period of stay|how many days|intended stay/, (el) => t.days && (el.tagName === "SELECT" ? pick(el, [String(t.days)]) : setVal(el, String(t.days)))],
+    ["Port of entry", /port of entry|entry port|point of entry|place of entry|airport of arrival|arrival airport|arrival port|entry point|arriving at/, (el) => el.tagName === "SELECT" ? pick(el, [t.entry.code, t.entry.city]) : setVal(el, `${t.entry.city} (${t.entry.code})`)],
+    ["Port of exit", /port of exit|exit port|point of exit|place of exit|departure airport|exit point/, (el) => t.exit && (el.tagName === "SELECT" ? pick(el, [t.exit.code, t.exit.city]) : setVal(el, `${t.exit.city} (${t.exit.code})`))],
+    ["Country of departure", /country of (departure|boarding|embarkation|origin of travel)|coming from|last country|travell?ing from/, (el) => t.fromCountry && (el.tagName === "SELECT" ? pick(el, [t.fromCountry]) : setVal(el, t.fromCountry))],
+    ["Boarding city", /port of (embarkation|boarding)|city of (boarding|embarkation|departure)|place of boarding/, (el) => el.tagName === "SELECT" ? pick(el, [t.from.code, t.from.city]) : setVal(el, `${t.from.city} (${t.from.code})`)],
+    ["Airline", /airline|carrier|mode of travel name/, (el) => t.airline && el.tagName !== "SELECT" && !/number|no\b/.test(text(el)) && setVal(el, t.airline)],
+    ["Purpose", /purpose/, (el) => el.tagName === "SELECT" ? pick(el, ["touris", "holiday", "leisure", "vacation", "visit"]) : setVal(el, "Tourism")],
+  ];
+  const fields = [...document.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=submit]):not([type=button]), select, textarea")].filter((el) => !el.disabled && !el.readOnly && el.offsetParent !== null && !el.value);
+  for (const el of fields) {
+    const txt = text(el);
+    if (!txt || SKIP.test(txt.replace(/name of (the )?(hotel|airline)/, ""))) continue;
+    for (const [label, re, fill] of rules) {
+      if (re.test(txt)) { try { if (fill(el) !== false) out.push(label); } catch {} break; }
+    }
+  }
+  return out;
+}
