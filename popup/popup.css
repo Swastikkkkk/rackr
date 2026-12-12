@@ -121,3 +121,4 @@ body.empty #f,body.empty #stats,body.empty #spark,body.empty #presets{display:no
 .vhelp{display:flex;flex-direction:column;gap:8px;margin:12px 0;padding:14px;border-radius:14px;background:var(--card);border:1px solid var(--line)}.vhelp.on{border-color:#34c759;box-shadow:0 0 0 1px #34c759 inset}
 .vht{display:flex;justify-content:space-between;align-items:center}.vht b{font-size:14px}.vhs{font-size:12.5px;color:var(--mute);line-height:1.45}
 .vhelp .primary{height:38px;border-radius:10px}.lnk{font-size:12px;color:var(--mute)}.lnk:hover{color:var(--ink)}
+body.visaSite #examples,body.visaSite #emptyBox,body.visaSite #f{display:none!important}.vhelp .primary{flex:none}

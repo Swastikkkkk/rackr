@@ -1355,7 +1355,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
     if (x.intent.scope !== "intl") section(`In ${x.homeName}`, dom);
     if (x.intent.scope !== "domestic") section("International", intl);
     const note = document.createElement("p"); note.className = "hint";
-    note.textContent = `Starting prices from Skyscanner's Everywhere view (recent fares).${x.intent.visaFree ? " Visa labels are for Indian passports (Henley data, Jul 2026): always confirm entry rules before booking." : ""} Pick a destination to get its cheapest dates, checked live.`;
+    note.textContent = `Starting prices from Skyscanner's Everywhere view (recent fares).${x.intent.visaFree ? " Visa labels are for Indian passports (main countries checked Dec 2026): always confirm on the official site before booking." : ""} Pick a destination to get its cheapest dates, checked live.`;
     wrap.appendChild(note);
     grid.appendChild(wrap);
     gsap.from(wrap.querySelectorAll(".pick, .row"), { opacity: 0, y: 8, stagger: { amount: 0.3 }, duration: 0.3, ease: "power2.out" });
@@ -1441,7 +1441,7 @@ h1{font-size:26px;font-weight:700;letter-spacing:-.03em}.sub{color:#86868b;font-
         a.querySelector("b").textContent = x.city;
         a.querySelector("strong").textContent = cur(x.price);
         a.querySelector("span").textContent = [x.country, `from ${x.origin.name}`].filter(Boolean).join(" · ");
-        const vr = visaBadge(x.country || (r.to.country && r.to.country.name), r);
+        const vr = x.country ? visaBadge(x.country, r) : null;
         if (vr) { const vb = document.createElement("em"); vb.className = "vbad"; vb.dataset.s = vr.s; vb.textContent = VSHORT[vr.s]; vb.title = `${vr.name}: ${vr.label} (Indian passport). Confirm on the official site.`; a.querySelector(".t").appendChild(vb); }
         a.querySelector("i").style.setProperty("--w", `${Math.round(100 - ((x.price - lo) / (hi - lo)) * 85)}%`);
         a.title = `${x.origin.name} → ${x.city}: from ${cur(x.price)} (recent fare). Tap for its cheapest dates.`;

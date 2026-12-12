@@ -281,7 +281,7 @@ async function visaHelper(tab) {
   const fmt = (s) => new Date(s + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" });
   const box = document.getElementById("visaHelp");
   box.hidden = false;
-  if (official) box.classList.add("on");
+  if (official) { box.classList.add("on"); document.body.classList.add("visaSite"); }
   document.getElementById("vhTitle").textContent = official ? `Official ${t.country} form` : `Your ${t.country} trip`;
   document.getElementById("vhTrip").textContent = `${t.from.city} → ${t.entry.city}, ${fmt(t.arrive)}${t.leave ? ` → ${fmt(t.leave)}` : ""}${t.days ? `, ${t.days} days` : ""}. Rackr fills dates, airports, stay and purpose. You add your name, passport and payment.`;
   const note = document.getElementById("vhNote");
