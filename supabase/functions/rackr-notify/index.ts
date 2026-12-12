@@ -108,6 +108,10 @@ Deno.serve(async (req) => {
     q = email ? q.eq("email", email) : whatsapp ? q.eq("whatsapp", whatsapp) : q.eq("ntfy", s.ntfy);
     const { count } = await q;
     if ((count || 0) >= 20) return json({ ok: false, error: "Too many alerts today. Try again tomorrow." }, 429);
+    const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim().slice(0, 64);
+    const { count: byIp } = await db.from("rackr_sends").select("id", { count: "exact", head: true }).eq("ip", ip).gte("at", since);
+    if ((byIp || 0) >= 40) return json({ ok: false, error: "Too many alerts from here today. Try again tomorrow." }, 429);
+    await db.from("rackr_sends").insert({ contact: "sub:" + String(email || whatsapp || s.ntfy).slice(0, 190), ip });
     let ex = db.from("rackr_subs").select("id,token").eq("active", true).eq("from_code", String(s.from_code).toUpperCase()).eq("to_code", String(s.to_code).toUpperCase());
     ex = s.month ? ex.eq("month", s.month) : ex.is("month", null);
     ex = email ? ex.eq("email", email) : whatsapp ? ex.eq("whatsapp", whatsapp) : ex.eq("ntfy", s.ntfy);
