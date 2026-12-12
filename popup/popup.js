@@ -222,7 +222,7 @@
   };
   visaHelper(tab).catch(() => {});
   chrome.storage.local.get("noErrReports").then((x) => { const c = document.getElementById("errOk"); if (!c) return; c.checked = !x.noErrReports; c.onchange = () => chrome.storage.local.set({ noErrReports: !c.checked }); }).catch(() => {});
-  if (globalThis.RackrPhone) RackrPhone.setupPhone(document.getElementById("phone")).catch(() => {});
+  if (globalThis.RackrPhone) RackrPhone.setupAlerts(document.getElementById("phone")).catch(() => {});
   if (!tab || !/^https?:/.test(tab.url || "")) return offPage();
   try {
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["lib/gsap.min.js", "lib/world-airports.js", "lib/visa.js", "src/engine.js", "src/ask.js", "src/scan.js"] });

@@ -11,6 +11,7 @@ import { InfiniteMovingCards } from "@/components/ui/infinite-moving-cards";
 import SplitText from "@/components/SplitText";
 import BlurText from "@/components/BlurText";
 import CountUp from "@/components/CountUp";
+import AlertForm from "@/components/AlertForm";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -297,6 +298,16 @@ export default function App() {
             })}
           </div>
         </div>
+      </section>
+
+      {/* fare alerts without the extension */}
+      <section id="alerts" className="px-5 py-24">
+        <div className="reveal mx-auto mb-10 max-w-3xl text-center">
+          <p className="text-[13px] font-semibold tracking-wider text-neutral-500 uppercase">Fare alerts</p>
+          <h2 className="mt-3 text-[34px] leading-[1.1] font-semibold tracking-[-0.03em] text-white sm:text-[44px]">Pick a route. Get told when it drops.</h2>
+          <p className="mx-auto mt-4 max-w-xl text-[16px] text-neutral-400">No install needed. Rackr checks the fares and messages you by email or WhatsApp. Free, and every message has a one-tap unsubscribe.</p>
+        </div>
+        <AlertForm />
       </section>
 
       {/* install */}

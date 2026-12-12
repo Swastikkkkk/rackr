@@ -400,8 +400,10 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (m.type === "ping") { selfUpdate(); reply({ v: chrome.runtime.getManifest().version, live: 3 }); return true; }
   if (m.type === "flight:handoff") { flightHandoff(m.prompt).then(() => reply({ ok: true }), (e) => reply({ ok: false, error: String(e.message || e) })); return true; }
   if (m.type === "err:report") { reportErr(m.area, m.msg, m.stack, m.host); reply({ ok: true }); return true; }
+  if (m.type === "contact:test") { chrome.storage.local.get("contact").then(({ contact = {} }) => notifyApi({ action: "test", email: contact.email || undefined, whatsapp: contact.whatsapp || undefined, wa_key: contact.wa_key || undefined })).then(reply); return true; }
+  if (m.type === "notify:status") { notifyApi({ action: "status" }).then(reply); return true; }
   if (m.type === "push:test") { phonePush("Rackr is connected", "Price drops and trip reminders will show up here.", "https://swastikkkkk.github.io/rackr/").then((ok) => reply({ ok })); return true; }
-  if (m.type === "trip:remind") { addReminders(m.reminders).then((n) => reply({ ok: true, n }), (e) => reply({ ok: false, error: String(e.message || e) })); return true; }
+  if (m.type === "trip:remind") { addReminders(m.reminders, m.trip).then((n) => reply({ ok: true, n }), (e) => reply({ ok: false, error: String(e.message || e) })); return true; }
   if (m.type === "watch:add") { addWatch(m.watch).then(() => reply({ ok: true }), () => reply({ ok: false })); return true; }
   if (m.type === "watch:list") { chrome.storage.local.get("watches").then((x) => reply(x.watches || [])); return true; }
   if (m.type === "watch:remove") { chrome.storage.local.get("watches").then(async (x) => { await chrome.storage.local.set({ watches: (x.watches || []).filter((w) => w.id !== m.id) }); reply({ ok: true }); }); return true; }
@@ -440,8 +442,24 @@ chrome.tabs.onUpdated.addListener(async (tabId, info) => {
 
 // ---------------- price watches ----------------
 // a watch = one route + month; every 6 hours read Skyscanner's month calendar and notify when the cheapest day drops
+// email and WhatsApp alerts go through Rackr's alert server (rackr-notify); the phone app gets them straight from here
+const NOTIFY = "https://oceaylrebzflgyxfjqfb.supabase.co/functions/v1/rackr-notify";
+async function notifyApi(body) {
+  try { const r = await fetch(NOTIFY, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); return await r.json(); } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}
+async function contactInfo() {
+  const { contact = {} } = await chrome.storage.local.get("contact");
+  return contact.email || (contact.whatsapp && contact.wa_key) ? contact : null;
+}
+async function serverSub(info) {
+  const c = await contactInfo();
+  if (!c) return null;
+  const res = await notifyApi({ action: "subscribe", sub: { source: "ext", email: c.email || null, whatsapp: c.whatsapp || null, wa_key: c.wa_key || null, install_id: await installId(), ...info } });
+  return res && res.ok ? res.token : null;
+}
 async function addWatch(w) {
   const { watches = [] } = await chrome.storage.local.get("watches");
+  w.subToken = await serverSub({ from_code: w.from, from_name: w.fromName, to_code: w.to, to_name: w.toName, from_geo: w.fromGeo, to_geo: w.toGeo, month: w.month, rt: w.rt, stay: w.stay, adults: w.adults, cabin: w.cabin, price: w.price, currency: w.currency, market: w.market, locale: w.locale }).catch(() => null);
   await chrome.storage.local.set({ watches: [...watches.filter((x) => x.id !== w.id), { ...w, last: w.price, checked: Date.now() }].slice(-20) });
   await chrome.alarms.create("rackr-watch", { periodInMinutes: 360, delayInMinutes: 360 });
 }
@@ -506,6 +524,7 @@ async function checkWatches() {
         const link = `${w.host}/transport/flights/${w.from.toLowerCase()}/${w.to.toLowerCase()}/${ymd(dep)}/${ret ? ymd(ret) + "/" : ""}?adultsv2=${w.adults || 1}&cabinclass=${w.cabin || "economy"}&rtn=${ret ? 1 : 0}`;
         if (price && price < w.last * 0.97) {
           notify(w.id, { title: `Price drop: ${w.fromName} → ${w.toName}`, message: `${w.currency} ${price.toLocaleString()} per person on ${dep.toDateString()} (was ${Math.round(w.last).toLocaleString()}). Checked live just now. Tap to book.`, priority: 2 }, link);
+          if (w.subToken) notifyApi({ action: "alert", token: w.subToken, title: `Price drop: ${w.fromName} → ${w.toName}`, message: `${w.currency} ${price.toLocaleString()} per person on ${dep.toDateString()} (was ${Math.round(w.last).toLocaleString()}). Checked live just now.`, link, price });
           w.last = price; w.link = link;
         } else if (!live && !w.fromGeo) {
           // older watch without place ids: say it's a recent fare, not a live one
@@ -563,8 +582,10 @@ async function refreshRules() {
   } catch {}
 }
 // trip reminders: apply for the visa in time, file the arrival card when its window opens
-async function addReminders(list) {
+async function addReminders(list, trip) {
   const { reminders = {} } = await chrome.storage.local.get("reminders");
+  const tok = trip ? await serverSub({ from_code: trip.from, from_name: trip.fromName, to_code: trip.to, to_name: trip.toName, month: trip.month }).catch(() => null) : null;
+  if (tok) (list || []).forEach((r) => (r.subToken = tok));
   for (const r of list || []) {
     if (!r || !r.id || !(r.when > Date.now() - 60000)) continue;
     reminders[r.id] = r;
@@ -580,7 +601,7 @@ chrome.alarms.onAlarm.addListener(async (a) => {
     const id = a.name.slice(10);
     const { reminders = {} } = await chrome.storage.local.get("reminders");
     const r = reminders[id];
-    if (r) notify("rem:" + id, { title: r.title, message: r.msg, priority: 2, requireInteraction: true }, r.link);
+    if (r) { notify("rem:" + id, { title: r.title, message: r.msg, priority: 2, requireInteraction: true }, r.link); if (r.subToken) notifyApi({ action: "alert", token: r.subToken, title: r.title, message: r.msg, link: r.link, reminder: true }); }
   }
 });
 chrome.notifications.onClicked.addListener(async (id) => {
@@ -627,7 +648,7 @@ chrome.runtime.onInstalled.addListener(ensureWatchAlarm);
 chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.watches) ensureWatchAlarm(); });
 
 // ---- sync watches and the current trip across devices signed in to the same browser account ----
-const SYNC_KEYS = ["watches", "visaTrip", "ntfyTopic"];
+const SYNC_KEYS = ["watches", "visaTrip", "ntfyTopic", "contact"];
 let syncing = false;
 async function pushSync(changes) {
   if (syncing) return;
@@ -649,6 +670,7 @@ async function pullSync() {
     }
     if (remote.visaTrip && (!local.visaTrip || (remote.visaTrip.saved || 0) > (local.visaTrip.saved || 0))) next.visaTrip = remote.visaTrip;
     if (remote.ntfyTopic && !local.ntfyTopic) next.ntfyTopic = remote.ntfyTopic;
+    if (remote.contact && !local.contact) next.contact = remote.contact;
     if (Object.keys(next).length) { syncing = true; await chrome.storage.local.set(next); syncing = false; }
   } catch { syncing = false; }
 }
@@ -671,3 +693,40 @@ chrome.runtime.onInstalled.addListener((d) => {
   if (d.reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("popup/welcome.html") });
   pullSync();
 });
+
+// ---- owner only (config.local.js sets RACKR_OWNER_KEY): check routes people subscribed to on the website ----
+async function geoOf(host, market, locale, code) {
+  const k = "rackr:geo:" + code;
+  const got = (await chrome.storage.local.get(k))[k];
+  if (got) return got;
+  try {
+    const r = await fetch(`${host}/g/autosuggest-search/api/v1/search-flight/${market}/${locale}/${encodeURIComponent(code)}`, { credentials: "include" });
+    const j = await r.json();
+    const hit = (j || []).find((x) => x.PlaceId === code || x.IataCode === code || x.CityId === code) || (j || [])[0];
+    if (hit && hit.GeoId) { await chrome.storage.local.set({ [k]: hit.GeoId }); return hit.GeoId; }
+  } catch {}
+  return null;
+}
+async function ownerCheck() {
+  const key = self.RACKR_OWNER_KEY;
+  if (!key) return;
+  const res = await notifyApi({ action: "due", key });
+  for (const s of (res && res.subs) || []) {
+    try {
+      const host = s.market === "IN" ? "https://www.skyscanner.co.in" : "https://www.skyscanner.net";
+      const month = s.month || isoD(new Date()).slice(0, 7);
+      const w = { host, market: s.market, locale: s.locale, currency: s.currency, month, adults: s.adults, cabin: s.cabin };
+      const out = await cheapestIn(w, s.from_code, s.to_code);
+      if (!out || !out.size) { await notifyApi({ action: "report", key, id: s.id }); continue; }
+      let best = null, dep = null;
+      for (const [k, p] of out) if (best == null || p < best) { best = p; dep = new Date(k); }
+      const [fg, tg] = await Promise.all([s.from_geo || geoOf(host, s.market, s.locale, s.from_code), s.to_geo || geoOf(host, s.market, s.locale, s.to_code)]);
+      const live = await liveFare(w, fg, tg, isoD(dep), null).catch(() => null);
+      const ymd = isoD(dep).slice(2).replace(/-/g, "");
+      await notifyApi({ action: "report", key, id: s.id, price: live || best, live: !!live, date: isoD(dep), link: `${host}/transport/flights/${s.from_code.toLowerCase()}/${s.to_code.toLowerCase()}/${ymd}/?adultsv2=${s.adults || 1}&cabinclass=${s.cabin || "economy"}` });
+      await new Promise((r) => setTimeout(r, 1500));
+    } catch {}
+  }
+}
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === "rackr-owner") ownerCheck(); });
+if (self.RACKR_OWNER_KEY) chrome.alarms.get("rackr-owner").then((x) => { if (!x) chrome.alarms.create("rackr-owner", { periodInMinutes: 360, delayInMinutes: 2 }); }).catch(() => {});
